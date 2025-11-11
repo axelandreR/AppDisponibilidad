@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History } from 'lucide-react';
 import WeeklySchedule from '@/components/WeeklySchedule';
 import AvailabilityHistory from '@/components/AvailabilityHistory';
+import ObservationsModal from '@/components/ObservationsModal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
