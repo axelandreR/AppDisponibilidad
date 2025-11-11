@@ -4,10 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { LogOut, Plus, Users, Settings } from 'lucide-react';
+import { LogOut, Plus, Users, Settings, Upload } from 'lucide-react';
 import InstructorTable from '@/components/InstructorTable';
 import InstructorModal from '@/components/InstructorModal';
 import ConfigurationPanel from '@/components/ConfigurationPanel';
+import BulkUploadModal from '@/components/BulkUploadModal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -16,6 +17,7 @@ export default function AdminDashboard({ user, onLogout }) {
   const [instructors, setInstructors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [editingInstructor, setEditingInstructor] = useState(null);
 
   useEffect(() => {
@@ -41,6 +43,10 @@ export default function AdminDashboard({ user, onLogout }) {
   const handleCreate = () => {
     setEditingInstructor(null);
     setModalOpen(true);
+  };
+
+  const handleBulkUpload = () => {
+    setBulkModalOpen(true);
   };
 
   const handleEdit = (instructor) => {
@@ -142,14 +148,25 @@ export default function AdminDashboard({ user, onLogout }) {
                       Administra los instructores del sistema
                     </CardDescription>
                   </div>
-                  <Button 
-                    onClick={handleCreate} 
-                    data-testid="create-instructor-button"
-                    className="gap-2 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Nuevo Instructor
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button 
+                      onClick={handleBulkUpload} 
+                      data-testid="bulk-upload-button"
+                      variant="outline"
+                      className="gap-2 hover:bg-purple-50 hover:text-purple-600 hover:border-purple-200"
+                    >
+                      <Upload className="w-4 h-4" />
+                      Carga Masiva
+                    </Button>
+                    <Button 
+                      onClick={handleCreate} 
+                      data-testid="create-instructor-button"
+                      className="gap-2 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Nuevo Instructor
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="p-6">
@@ -177,6 +194,12 @@ export default function AdminDashboard({ user, onLogout }) {
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         instructor={editingInstructor}
+      />
+
+      <BulkUploadModal
+        open={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        onSuccess={loadInstructors}
       />
     </div>
   );

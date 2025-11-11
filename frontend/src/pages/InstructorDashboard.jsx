@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History, Eye } from 'lucide-react';
+import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History } from 'lucide-react';
 import WeeklySchedule from '@/components/WeeklySchedule';
 import AvailabilityHistory from '@/components/AvailabilityHistory';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -45,19 +45,6 @@ export default function InstructorDashboard({ user, onLogout }) {
       );
 
       setAvailabilityHistory(response.data);
-      
-      if (response.data.length === 0) {
-        setCurrentAvailability({
-          instructor_id: user.instructor_id,
-          lunes: [],
-          martes: [],
-          miercoles: [],
-          jueves: [],
-          viernes: [],
-          sabado: [],
-          domingo: []
-        });
-      }
     } catch (error) {
       console.error('Error loading availability:', error);
       toast.error('Error al cargar la disponibilidad');
@@ -106,16 +93,32 @@ export default function InstructorDashboard({ user, onLogout }) {
   };
 
   const handleUploadClick = () => {
-    setCurrentAvailability({
-      instructor_id: user.instructor_id,
-      lunes: [],
-      martes: [],
-      miercoles: [],
-      jueves: [],
-      viernes: [],
-      sabado: [],
-      domingo: []
-    });
+    // Si hay historial, cargar la última disponibilidad
+    if (availabilityHistory.length > 0) {
+      const latestAvailability = availabilityHistory[0];
+      setCurrentAvailability({
+        instructor_id: user.instructor_id,
+        lunes: latestAvailability.lunes || [],
+        martes: latestAvailability.martes || [],
+        miercoles: latestAvailability.miercoles || [],
+        jueves: latestAvailability.jueves || [],
+        viernes: latestAvailability.viernes || [],
+        sabado: latestAvailability.sabado || [],
+        domingo: latestAvailability.domingo || []
+      });
+    } else {
+      // Si no hay historial, empezar vacío
+      setCurrentAvailability({
+        instructor_id: user.instructor_id,
+        lunes: [],
+        martes: [],
+        miercoles: [],
+        jueves: [],
+        viernes: [],
+        sabado: [],
+        domingo: []
+      });
+    }
     setShowSchedule(true);
   };
 
@@ -173,7 +176,9 @@ export default function InstructorDashboard({ user, onLogout }) {
                   <CalendarIcon className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold text-slate-800" data-testid="dashboard-title">Cargar Disponibilidad</h1>
+                  <h1 className="text-2xl font-bold text-slate-800" data-testid="dashboard-title">
+                    {availabilityHistory.length === 0 ? 'Cargar Disponibilidad' : 'Actualizar Disponibilidad'}
+                  </h1>
                   <p className="text-sm text-slate-600" data-testid="user-name">{user.nombre}</p>
                 </div>
               </div>
@@ -201,6 +206,14 @@ export default function InstructorDashboard({ user, onLogout }) {
         </header>
 
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {availabilityHistory.length > 0 && (
+            <Alert className="mb-6 border-blue-200 bg-blue-50" data-testid="update-info-alert">
+              <AlertDescription className="text-blue-800">
+                📝 Estás actualizando tu disponibilidad. Los datos mostrados corresponden a tu última versión guardada.
+              </AlertDescription>
+            </Alert>
+          )}
+          
           <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="availability-card">
             <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-blue-50 to-indigo-50">
               <div className="flex items-center justify-between">
