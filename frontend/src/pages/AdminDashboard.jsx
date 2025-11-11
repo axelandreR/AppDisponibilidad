@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { LogOut, Plus, Users, Trash2, Edit } from 'lucide-react';
+import { LogOut, Plus, Users, Settings } from 'lucide-react';
 import InstructorTable from '@/components/InstructorTable';
 import InstructorModal from '@/components/InstructorModal';
+import ConfigurationPanel from '@/components/ConfigurationPanel';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -118,37 +120,56 @@ export default function AdminDashboard({ user, onLogout }) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="instructors-card">
-          <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-2xl font-bold text-slate-800">Gestión de Instructores</CardTitle>
-                <CardDescription className="mt-1 text-slate-600">
-                  Administra los instructores del sistema
-                </CardDescription>
-              </div>
-              <Button 
-                onClick={handleCreate} 
-                data-testid="create-instructor-button"
-                className="gap-2 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
-              >
-                <Plus className="w-4 h-4" />
-                Nuevo Instructor
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-6">
-            {loading ? (
-              <div className="text-center py-8 text-slate-600">Cargando instructores...</div>
-            ) : (
-              <InstructorTable 
-                instructors={instructors}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            )}
-          </CardContent>
-        </Card>
+        <Tabs defaultValue="instructors" className="space-y-6">
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="instructors" data-testid="instructors-tab">
+              <Users className="w-4 h-4 mr-2" />
+              Instructores
+            </TabsTrigger>
+            <TabsTrigger value="configuration" data-testid="configuration-tab">
+              <Settings className="w-4 h-4 mr-2" />
+              Configuración
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="instructors">
+            <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="instructors-card">
+              <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-2xl font-bold text-slate-800">Gestión de Instructores</CardTitle>
+                    <CardDescription className="mt-1 text-slate-600">
+                      Administra los instructores del sistema
+                    </CardDescription>
+                  </div>
+                  <Button 
+                    onClick={handleCreate} 
+                    data-testid="create-instructor-button"
+                    className="gap-2 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Nuevo Instructor
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-6">
+                {loading ? (
+                  <div className="text-center py-8 text-slate-600">Cargando instructores...</div>
+                ) : (
+                  <InstructorTable 
+                    instructors={instructors}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="configuration">
+            <ConfigurationPanel />
+          </TabsContent>
+        </Tabs>
       </main>
 
       <InstructorModal 

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertCircle } from 'lucide-react';
 
 const DAYS = [
   { key: 'lunes', label: 'Lunes' },
@@ -15,27 +16,98 @@ const DAYS = [
 
 const generateTimeSlots = () => {
   const slots = [];
-  for (let hour = 6; hour < 22; hour++) {
-    for (let minute = 0; minute < 60; minute += 30) {
-      const startHour = hour.toString().padStart(2, '0');
-      const startMin = minute.toString().padStart(2, '0');
-      const endHour = (minute === 30 ? hour + 1 : hour).toString().padStart(2, '0');
-      const endMin = (minute === 30 ? '00' : '30');
-      
-      slots.push({
-        hora_inicio: `${startHour}:${startMin}`,
-        hora_fin: `${endHour}:${endMin}`,
-        disponible: false
-      });
+  const startHour = 7;
+  const startMinute = 30;
+  const endHour = 22;
+  const endMinute = 30;
+  
+  let currentHour = startHour;
+  let currentMinute = startMinute;
+  
+  while (currentHour < endHour || (currentHour === endHour && currentMinute <= endMinute)) {
+    const startH = currentHour.toString().padStart(2, '0');
+    const startM = currentMinute.toString().padStart(2, '0');
+    
+    currentMinute += 30;
+    if (currentMinute >= 60) {
+      currentMinute = 0;
+      currentHour += 1;
     }
+    
+    const endH = currentHour.toString().padStart(2, '0');
+    const endM = currentMinute.toString().padStart(2, '0');
+    
+    slots.push({
+      hora_inicio: `${startH}:${startM}`,
+      hora_fin: `${endH}:${endM}`,
+      disponible: false
+    });
+    
+    if (currentHour === endHour && currentMinute === 0) break;
   }
+  
   return slots;
 };
 
 const TIME_SLOTS = generateTimeSlots();
 
+const findRanges = (slots) => {
+  if (slots.length === 0) return [];
+  
+  const sortedSlots = [...slots].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+  const ranges = [];
+  let currentRange = [sortedSlots[0]];
+  
+  for (let i = 1; i < sortedSlots.length; i++) {
+    const prev = sortedSlots[i - 1];
+    const curr = sortedSlots[i];
+    
+    if (prev.hora_fin === curr.hora_inicio) {
+      currentRange.push(curr);
+    } else {
+      ranges.push([...currentRange]);
+      currentRange = [curr];
+    }
+  }
+  ranges.push(currentRange);
+  
+  return ranges;
+};
+
+const validateRanges = (ranges) => {
+  for (const range of ranges) {
+    if (range.length < 4) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export default function WeeklySchedule({ availability, onUpdate }) {
   const [selectedDay, setSelectedDay] = useState('lunes');
+  const [validationError, setValidationError] = useState('');
+
+  useEffect(() => {
+    validateSelection();
+  }, [availability, selectedDay]);
+
+  const validateSelection = () => {
+    const currentDaySlots = availability[selectedDay] || [];
+    
+    if (currentDaySlots.length === 0) {
+      setValidationError('');
+      return;
+    }
+    
+    const ranges = findRanges(currentDaySlots);
+    const isValid = validateRanges(ranges);
+    
+    if (!isValid) {
+      setValidationError('La disponibilidad debe ser mayor a 2 horas (4 bloques consecutivos)');
+    } else {
+      setValidationError('');
+    }
+  };
 
   const toggleSlot = (slotIndex) => {
     const currentDaySlots = availability[selectedDay] || [];
@@ -47,10 +119,8 @@ export default function WeeklySchedule({ availability, onUpdate }) {
 
     let newSlots;
     if (existingIndex >= 0) {
-      // Remove slot
       newSlots = currentDaySlots.filter((_, i) => i !== existingIndex);
     } else {
-      // Add slot
       newSlots = [...currentDaySlots, { ...slot, disponible: true }];
     }
 
@@ -75,7 +145,15 @@ export default function WeeklySchedule({ availability, onUpdate }) {
 
   return (
     <div className="space-y-6" data-testid="weekly-schedule">
-      {/* Day Selector */}
+      {validationError && (
+        <Alert variant="destructive" data-testid="validation-error">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="font-medium">
+            {validationError}
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="flex flex-wrap gap-2" data-testid="day-selector">
         {DAYS.map(day => {
           const count = (availability[day.key] || []).length;
@@ -106,7 +184,6 @@ export default function WeeklySchedule({ availability, onUpdate }) {
         })}
       </div>
 
-      {/* Action Buttons */}
       <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200">
         <div>
           <h3 className="font-semibold text-slate-800" data-testid="selected-day-title">{selectedDayData.label}</h3>
@@ -136,7 +213,6 @@ export default function WeeklySchedule({ availability, onUpdate }) {
         </div>
       </div>
 
-      {/* Time Slots Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2" data-testid="time-slots-grid">
         {TIME_SLOTS.map((slot, index) => {
           const selected = isSlotSelected(slot);
