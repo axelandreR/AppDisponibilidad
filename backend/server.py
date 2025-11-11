@@ -232,12 +232,12 @@ async def update_instructor(instructor_id: str, update_data: InstructorUpdate, c
         )
     
     updated_instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
-    updated_instructor.pop("dni", None)
+    updated_instructor["dni"] = "****"  # Mask DNI for security
     
     if isinstance(updated_instructor.get('created_at'), str):
         updated_instructor['created_at'] = datetime.fromisoformat(updated_instructor['created_at'])
     
-    return Instructor(**updated_instructor, dni="****")
+    return Instructor(**updated_instructor)
 
 @api_router.delete("/instructors/{instructor_id}")
 async def delete_instructor(instructor_id: str, current_user: dict = Depends(get_current_admin)):
