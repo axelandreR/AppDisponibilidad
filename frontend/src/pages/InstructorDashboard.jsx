@@ -19,6 +19,7 @@ export default function InstructorDashboard({ user, onLogout }) {
   const [saving, setSaving] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
   const [config, setConfig] = useState(null);
+  const [observationsModalOpen, setObservationsModalOpen] = useState(false);
 
   useEffect(() => {
     loadAvailability();
