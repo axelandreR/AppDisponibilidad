@@ -182,7 +182,7 @@ async def get_instructors(current_user: dict = Depends(get_current_admin)):
     instructors = await db.instructors.find({}, {"_id": 0}).to_list(1000)
     
     for instructor in instructors:
-        instructor.pop("dni", None)
+        instructor["dni"] = "****"  # Mask DNI for security
         if isinstance(instructor.get('created_at'), str):
             instructor['created_at'] = datetime.fromisoformat(instructor['created_at'])
     
