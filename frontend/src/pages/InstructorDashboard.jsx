@@ -333,6 +333,12 @@ export default function InstructorDashboard({ user, onLogout }) {
           </Card>
         )}
       </main>
+
+      <ObservationsModal
+        open={observationsModalOpen}
+        onClose={() => setObservationsModalOpen(false)}
+        onSave={handleSave}
+      />
     </div>
   );
 }
