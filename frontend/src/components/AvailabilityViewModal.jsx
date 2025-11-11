@@ -1,7 +1,8 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Clock, MessageSquare } from 'lucide-react';
 
 const DAYS = [
   { key: 'lunes', label: 'Lunes' },
@@ -61,6 +62,15 @@ export default function AvailabilityViewModal({ open, onClose, availability }) {
             Actualizado: {formatDate(availability.updated_at)}
           </DialogDescription>
         </DialogHeader>
+
+        {availability.observaciones && (
+          <Alert className="border-blue-200 bg-blue-50">
+            <MessageSquare className="h-4 w-4 text-blue-600" />
+            <AlertDescription className="text-blue-800">
+              <strong>Observaciones:</strong> {availability.observaciones}
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div className="space-y-3 mt-4" data-testid="availability-details">
           {DAYS.map(day => {
