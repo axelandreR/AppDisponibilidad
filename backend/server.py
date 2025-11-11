@@ -260,6 +260,73 @@ async def delete_instructor(instructor_id: str, current_user: dict = Depends(get
     
     return {"message": "Instructor eliminado exitosamente"}
 
+@api_router.post("/instructors/bulk-upload")
+async def bulk_upload_instructors(file: UploadFile = File(...), current_user: dict = Depends(get_current_admin)):
+    if not file.filename.endswith(('.xlsx', '.xls', '.csv')):
+        raise HTTPException(status_code=400, detail="Formato de archivo no soportado. Use Excel (.xlsx, .xls) o CSV")
+    
+    try:
+        contents = await file.read()
+        
+        # Leer el archivo
+        if file.filename.endswith('.csv'):
+            df = pd.read_csv(io.BytesIO(contents))
+        else:
+            df = pd.read_excel(io.BytesIO(contents))
+        
+        # Validar columnas requeridas
+        required_columns = ['instructor_id', 'dni', 'nombre', 'email', 'rol']
+        missing_columns = [col for col in required_columns if col not in df.columns]
+        
+        if missing_columns:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Columnas faltantes: {', '.join(missing_columns)}"
+            )
+        
+        success_count = 0
+        errors = []
+        
+        for index, row in df.iterrows():
+            try:
+                # Validar que no est\u00e9n vac\u00edos
+                if pd.isna(row['instructor_id']) or pd.isna(row['dni']) or pd.isna(row['nombre']) or pd.isna(row['email']):
+                    errors.append(f"Fila {index + 2}: Datos incompletos")
+                    continue
+                
+                # Verificar si ya existe
+                existing = await db.instructors.find_one({"instructor_id": str(row['instructor_id'])})
+                if existing:
+                    errors.append(f"Fila {index + 2}: El ID {row['instructor_id']} ya existe")
+                    continue
+                
+                # Crear instructor
+                instructor_data = {
+                    "instructor_id": str(row['instructor_id']),
+                    "dni": hash_password(str(row['dni'])),
+                    "nombre": str(row['nombre']),
+                    "email": str(row['email']),
+                    "rol": str(row['rol']) if not pd.isna(row['rol']) else "instructor",
+                    "activo": True,
+                    "id": str(uuid.uuid4()),
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                
+                await db.instructors.insert_one(instructor_data)
+                success_count += 1
+                
+            except Exception as e:
+                errors.append(f"Fila {index + 2}: {str(e)}")
+        
+        return {
+            "success": success_count,
+            "errors": errors,
+            "total": len(df)
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error procesando archivo: {str(e)}")
+
 # Configuration endpoints (Admin only)
 @api_router.get("/configuracion/disponibilidad")
 async def get_configuracion():
