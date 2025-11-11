@@ -235,7 +235,7 @@ export default function InstructorDashboard({ user, onLogout }) {
                   </CardDescription>
                 </div>
                 <Button 
-                  onClick={handleSave} 
+                  onClick={handleSaveClick} 
                   data-testid="save-availability-button"
                   disabled={saving}
                   className="gap-2 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
