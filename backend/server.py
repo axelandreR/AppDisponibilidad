@@ -209,9 +209,9 @@ async def create_instructor(instructor_data: InstructorCreate, current_user: dic
     await db.instructors.insert_one(doc)
     
     response_data = instructor_obj.model_dump()
-    response_data.pop("dni", None)
+    response_data["dni"] = "****"  # Mask DNI for security
     
-    return Instructor(**response_data, dni="****")
+    return Instructor(**response_data)
 
 @api_router.put("/instructors/{instructor_id}", response_model=Instructor)
 async def update_instructor(instructor_id: str, update_data: InstructorUpdate, current_user: dict = Depends(get_current_admin)):
