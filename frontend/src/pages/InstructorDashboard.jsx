@@ -262,6 +262,12 @@ export default function InstructorDashboard({ user, onLogout }) {
             </CardContent>
           </Card>
         </main>
+
+        <ObservationsModal
+          open={observationsModalOpen}
+          onClose={() => setObservationsModalOpen(false)}
+          onSave={handleSave}
+        />
       </div>
     );
   }
