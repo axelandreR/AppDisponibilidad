@@ -195,7 +195,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     return user_data
 
 # Instructor endpoints (Admin only)
-@api_router.get("/instructors", response_model=List[Instructor])
+@api_router.get("/instructors")
 async def get_instructors(current_user: dict = Depends(get_current_admin)):
     instructors = await db.instructors.find({}, {"_id": 0}).to_list(1000)
     
