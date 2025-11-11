@@ -93,6 +93,13 @@ export default function InstructorDashboard({ user, onLogout }) {
     setObservationsModalOpen(true);
   };
 
+  const handleCancel = () => {
+    const confirmed = window.confirm('Se perderán los cambios realizados. ¿Desea salir de todos modos?');
+    if (confirmed) {
+      setShowSchedule(false);
+    }
+  };
+
   const updateDayAvailability = (day, slots) => {
     setCurrentAvailability(prev => ({
       ...prev,
