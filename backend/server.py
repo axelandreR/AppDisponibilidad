@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -14,6 +14,8 @@ import jwt
 import bcrypt
 import pandas as pd
 import io
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -81,6 +83,7 @@ class Disponibilidad(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     instructor_id: str
     version: int = 1
+    observaciones: Optional[str] = None
     lunes: List[TimeSlot] = Field(default_factory=list)
     martes: List[TimeSlot] = Field(default_factory=list)
     miercoles: List[TimeSlot] = Field(default_factory=list)
@@ -93,6 +96,7 @@ class Disponibilidad(BaseModel):
 
 class DisponibilidadCreate(BaseModel):
     instructor_id: str
+    observaciones: Optional[str] = None
     lunes: List[TimeSlot] = Field(default_factory=list)
     martes: List[TimeSlot] = Field(default_factory=list)
     miercoles: List[TimeSlot] = Field(default_factory=list)
@@ -268,13 +272,11 @@ async def bulk_upload_instructors(file: UploadFile = File(...), current_user: di
     try:
         contents = await file.read()
         
-        # Leer el archivo
         if file.filename.endswith('.csv'):
             df = pd.read_csv(io.BytesIO(contents))
         else:
             df = pd.read_excel(io.BytesIO(contents))
         
-        # Validar columnas requeridas
         required_columns = ['instructor_id', 'dni', 'nombre', 'email', 'rol']
         missing_columns = [col for col in required_columns if col not in df.columns]
         
@@ -289,18 +291,15 @@ async def bulk_upload_instructors(file: UploadFile = File(...), current_user: di
         
         for index, row in df.iterrows():
             try:
-                # Validar que no est\u00e9n vac\u00edos
                 if pd.isna(row['instructor_id']) or pd.isna(row['dni']) or pd.isna(row['nombre']) or pd.isna(row['email']):
                     errors.append(f"Fila {index + 2}: Datos incompletos")
                     continue
                 
-                # Verificar si ya existe
                 existing = await db.instructors.find_one({"instructor_id": str(row['instructor_id'])})
                 if existing:
                     errors.append(f"Fila {index + 2}: El ID {row['instructor_id']} ya existe")
                     continue
                 
-                # Crear instructor
                 instructor_data = {
                     "instructor_id": str(row['instructor_id']),
                     "dni": hash_password(str(row['dni'])),
@@ -383,7 +382,6 @@ async def create_availability(disp_data: DisponibilidadCreate, current_user: dic
     if current_user["rol"] != "admin" and current_user["instructor_id"] != disp_data.instructor_id:
         raise HTTPException(status_code=403, detail="No autorizado")
     
-    # Get latest version
     latest = await db.disponibilidad.find_one(
         {"instructor_id": disp_data.instructor_id},
         {"_id": 0},
@@ -404,6 +402,107 @@ async def create_availability(disp_data: DisponibilidadCreate, current_user: dic
     await db.disponibilidad.insert_one(doc)
     
     return disp_obj
+
+@api_router.get("/availability/{instructor_id}/download-excel")
+async def download_availability_excel(instructor_id: str, current_user: dict = Depends(get_current_user)):
+    if current_user["rol"] != "admin" and current_user["instructor_id"] != instructor_id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+    
+    # Obtener la última disponibilidad
+    latest = await db.disponibilidad.find_one(
+        {"instructor_id": instructor_id},
+        {"_id": 0},
+        sort=[("version", -1)]
+    )
+    
+    if not latest:
+        raise HTTPException(status_code=404, detail="No se encontró disponibilidad")
+    
+    # Crear Excel
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Disponibilidad"
+    
+    # Estilos
+    header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF", size=12)
+    available_fill = PatternFill(start_color="70AD47", end_color="70AD47", fill_type="solid")
+    border = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+    
+    # Información del instructor
+    instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
+    ws['A1'] = "DISPONIBILIDAD HORARIA"
+    ws['A1'].font = Font(bold=True, size=14)
+    ws['A2'] = f"Instructor: {instructor.get('nombre', 'N/A')}"
+    ws['A3'] = f"ID: {instructor_id}"
+    ws['A4'] = f"Versión: {latest.get('version', 1)}"
+    ws['A5'] = f"Fecha: {datetime.now().strftime('%d/%m/%Y')}"
+    
+    if latest.get('observaciones'):
+        ws['A6'] = f"Observaciones: {latest['observaciones']}"
+    
+    # Encabezados
+    start_row = 8
+    days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+    day_keys = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+    
+    for col, day in enumerate(days, start=1):
+        cell = ws.cell(row=start_row, column=col)
+        cell.value = day
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+        cell.border = border
+    
+    # Obtener todos los horarios
+    all_slots = set()
+    for day_key in day_keys:
+        slots = latest.get(day_key, [])
+        for slot in slots:
+            all_slots.add(slot['hora_inicio'])
+    
+    sorted_slots = sorted(list(all_slots))
+    
+    # Llenar datos
+    for row_idx, time_slot in enumerate(sorted_slots, start=start_row + 1):
+        for col_idx, day_key in enumerate(day_keys, start=1):
+            cell = ws.cell(row=row_idx, column=col_idx)
+            slots = latest.get(day_key, [])
+            
+            has_slot = any(s['hora_inicio'] == time_slot for s in slots)
+            
+            if has_slot:
+                slot_data = next(s for s in slots if s['hora_inicio'] == time_slot)
+                cell.value = f"{slot_data['hora_inicio']} - {slot_data['hora_fin']}"
+                cell.fill = available_fill
+                cell.font = Font(bold=True, color="FFFFFF")
+            else:
+                cell.value = ""
+            
+            cell.alignment = Alignment(horizontal='center', vertical='center')
+            cell.border = border
+    
+    # Ajustar ancho de columnas
+    for col in range(1, 8):
+        ws.column_dimensions[chr(64 + col)].width = 20
+    
+    # Guardar en buffer
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    filename = f"disponibilidad_{instructor_id}_v{latest.get('version', 1)}.xlsx"
+    
+    return Response(
+        content=output.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 @api_router.get("/availability/all/list")
 async def get_all_availability(current_user: dict = Depends(get_current_admin)):
