@@ -1,15 +1,17 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import jwt
+import bcrypt
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +21,318 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# JWT Configuration
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'your-secret-key-change-in-production')
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 480
 
-# Create a router with the /api prefix
+security = HTTPBearer()
+
+# Create the main app
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+# Models
+class Instructor(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    instructor_id: str  # ID único del instructor
+    dni: str  # DNI usado como contraseña
+    nombre: str
+    email: EmailStr
+    rol: str = "instructor"  # instructor o admin
+    activo: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class InstructorCreate(BaseModel):
+    instructor_id: str
+    dni: str
+    nombre: str
+    email: EmailStr
+    rol: str = "instructor"
 
-# Add your routes to the router instead of directly to app
+class InstructorUpdate(BaseModel):
+    instructor_id: Optional[str] = None
+    dni: Optional[str] = None
+    nombre: Optional[str] = None
+    email: Optional[EmailStr] = None
+    rol: Optional[str] = None
+    activo: Optional[bool] = None
+
+class LoginRequest(BaseModel):
+    instructor_id: str
+    dni: str
+
+class LoginResponse(BaseModel):
+    token: str
+    instructor: dict
+
+class TimeSlot(BaseModel):
+    hora_inicio: str  # "08:00"
+    hora_fin: str     # "08:30"
+    disponible: bool = True
+
+class Disponibilidad(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    instructor_id: str
+    semana: str  # "2025-W01" formato ISO week
+    lunes: List[TimeSlot] = Field(default_factory=list)
+    martes: List[TimeSlot] = Field(default_factory=list)
+    miercoles: List[TimeSlot] = Field(default_factory=list)
+    jueves: List[TimeSlot] = Field(default_factory=list)
+    viernes: List[TimeSlot] = Field(default_factory=list)
+    sabado: List[TimeSlot] = Field(default_factory=list)
+    domingo: List[TimeSlot] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class DisponibilidadCreate(BaseModel):
+    instructor_id: str
+    semana: str
+    lunes: List[TimeSlot] = Field(default_factory=list)
+    martes: List[TimeSlot] = Field(default_factory=list)
+    miercoles: List[TimeSlot] = Field(default_factory=list)
+    jueves: List[TimeSlot] = Field(default_factory=list)
+    viernes: List[TimeSlot] = Field(default_factory=list)
+    sabado: List[TimeSlot] = Field(default_factory=list)
+    domingo: List[TimeSlot] = Field(default_factory=list)
+
+# Helper functions
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        instructor_id: str = payload.get("sub")
+        if instructor_id is None:
+            raise HTTPException(status_code=401, detail="Token inválido")
+        
+        instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
+        if instructor is None:
+            raise HTTPException(status_code=401, detail="Instructor no encontrado")
+        
+        return instructor
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expirado")
+    except jwt.JWTError:
+        raise HTTPException(status_code=401, detail="Token inválido")
+
+async def get_current_admin(current_user: dict = Depends(get_current_user)):
+    if current_user.get("rol") != "admin":
+        raise HTTPException(status_code=403, detail="No tienes permisos de administrador")
+    return current_user
+
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Sistema de Disponibilidad de Instructores"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+# Auth endpoints
+@api_router.post("/auth/login", response_model=LoginResponse)
+async def login(login_data: LoginRequest):
+    instructor = await db.instructors.find_one(
+        {"instructor_id": login_data.instructor_id},
+        {"_id": 0}
+    )
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    if not instructor:
+        raise HTTPException(status_code=401, detail="Credenciales inválidas")
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    if not instructor.get("activo", True):
+        raise HTTPException(status_code=401, detail="Instructor inactivo")
+    
+    if not verify_password(login_data.dni, instructor["dni"]):
+        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    
+    access_token = create_access_token(data={"sub": instructor["instructor_id"]})
+    
+    # Remove hashed password from response
+    instructor_data = instructor.copy()
+    instructor_data.pop("dni", None)
+    
+    return LoginResponse(token=access_token, instructor=instructor_data)
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/auth/me")
+async def get_me(current_user: dict = Depends(get_current_user)):
+    user_data = current_user.copy()
+    user_data.pop("dni", None)
+    return user_data
 
-# Include the router in the main app
+# Instructor endpoints (Admin only)
+@api_router.get("/instructors", response_model=List[Instructor])
+async def get_instructors(current_user: dict = Depends(get_current_admin)):
+    instructors = await db.instructors.find({}, {"_id": 0}).to_list(1000)
+    
+    for instructor in instructors:
+        instructor.pop("dni", None)
+        if isinstance(instructor.get('created_at'), str):
+            instructor['created_at'] = datetime.fromisoformat(instructor['created_at'])
+    
+    return instructors
+
+@api_router.post("/instructors", response_model=Instructor)
+async def create_instructor(instructor_data: InstructorCreate, current_user: dict = Depends(get_current_admin)):
+    # Check if instructor_id already exists
+    existing = await db.instructors.find_one({"instructor_id": instructor_data.instructor_id})
+    if existing:
+        raise HTTPException(status_code=400, detail="El ID de instructor ya existe")
+    
+    # Hash DNI
+    hashed_dni = hash_password(instructor_data.dni)
+    
+    instructor_dict = instructor_data.model_dump()
+    instructor_dict["dni"] = hashed_dni
+    
+    instructor_obj = Instructor(**instructor_dict)
+    
+    doc = instructor_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.instructors.insert_one(doc)
+    
+    response_data = instructor_obj.model_dump()
+    response_data.pop("dni", None)
+    
+    return Instructor(**response_data, dni="****")
+
+@api_router.put("/instructors/{instructor_id}", response_model=Instructor)
+async def update_instructor(instructor_id: str, update_data: InstructorUpdate, current_user: dict = Depends(get_current_admin)):
+    instructor = await db.instructors.find_one({"instructor_id": instructor_id})
+    if not instructor:
+        raise HTTPException(status_code=404, detail="Instructor no encontrado")
+    
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    
+    # If DNI is being updated, hash it
+    if "dni" in update_dict:
+        update_dict["dni"] = hash_password(update_dict["dni"])
+    
+    if update_dict:
+        await db.instructors.update_one(
+            {"instructor_id": instructor_id},
+            {"$set": update_dict}
+        )
+    
+    updated_instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
+    updated_instructor.pop("dni", None)
+    
+    if isinstance(updated_instructor.get('created_at'), str):
+        updated_instructor['created_at'] = datetime.fromisoformat(updated_instructor['created_at'])
+    
+    return Instructor(**updated_instructor, dni="****")
+
+@api_router.delete("/instructors/{instructor_id}")
+async def delete_instructor(instructor_id: str, current_user: dict = Depends(get_current_admin)):
+    result = await db.instructors.delete_one({"instructor_id": instructor_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Instructor no encontrado")
+    
+    # Also delete their availability records
+    await db.disponibilidad.delete_many({"instructor_id": instructor_id})
+    
+    return {"message": "Instructor eliminado exitosamente"}
+
+# Availability endpoints
+@api_router.get("/availability/{instructor_id}")
+async def get_availability(instructor_id: str, semana: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    # Users can only see their own availability unless they're admin
+    if current_user["rol"] != "admin" and current_user["instructor_id"] != instructor_id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+    
+    query = {"instructor_id": instructor_id}
+    if semana:
+        query["semana"] = semana
+    
+    disponibilidad = await db.disponibilidad.find(query, {"_id": 0}).to_list(100)
+    
+    for disp in disponibilidad:
+        if isinstance(disp.get('created_at'), str):
+            disp['created_at'] = datetime.fromisoformat(disp['created_at'])
+        if isinstance(disp.get('updated_at'), str):
+            disp['updated_at'] = datetime.fromisoformat(disp['updated_at'])
+    
+    return disponibilidad
+
+@api_router.post("/availability", response_model=Disponibilidad)
+async def create_or_update_availability(disp_data: DisponibilidadCreate, current_user: dict = Depends(get_current_user)):
+    # Users can only create their own availability unless they're admin
+    if current_user["rol"] != "admin" and current_user["instructor_id"] != disp_data.instructor_id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+    
+    # Check if availability already exists for this week
+    existing = await db.disponibilidad.find_one({
+        "instructor_id": disp_data.instructor_id,
+        "semana": disp_data.semana
+    })
+    
+    if existing:
+        # Update existing
+        disp_dict = disp_data.model_dump()
+        disp_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        
+        await db.disponibilidad.update_one(
+            {"instructor_id": disp_data.instructor_id, "semana": disp_data.semana},
+            {"$set": disp_dict}
+        )
+        
+        updated = await db.disponibilidad.find_one(
+            {"instructor_id": disp_data.instructor_id, "semana": disp_data.semana},
+            {"_id": 0}
+        )
+        
+        if isinstance(updated.get('created_at'), str):
+            updated['created_at'] = datetime.fromisoformat(updated['created_at'])
+        if isinstance(updated.get('updated_at'), str):
+            updated['updated_at'] = datetime.fromisoformat(updated['updated_at'])
+        
+        return Disponibilidad(**updated)
+    else:
+        # Create new
+        disp_obj = Disponibilidad(**disp_data.model_dump())
+        
+        doc = disp_obj.model_dump()
+        doc['created_at'] = doc['created_at'].isoformat()
+        doc['updated_at'] = doc['updated_at'].isoformat()
+        
+        await db.disponibilidad.insert_one(doc)
+        
+        return disp_obj
+
+@api_router.get("/availability/all/list")
+async def get_all_availability(semana: Optional[str] = None, current_user: dict = Depends(get_current_admin)):
+    query = {}
+    if semana:
+        query["semana"] = semana
+    
+    disponibilidad = await db.disponibilidad.find(query, {"_id": 0}).to_list(1000)
+    
+    for disp in disponibilidad:
+        if isinstance(disp.get('created_at'), str):
+            disp['created_at'] = datetime.fromisoformat(disp['created_at'])
+        if isinstance(disp.get('updated_at'), str):
+            disp['updated_at'] = datetime.fromisoformat(disp['updated_at'])
+    
+    return disponibilidad
+
+# Include router
 app.include_router(api_router)
 
 app.add_middleware(
