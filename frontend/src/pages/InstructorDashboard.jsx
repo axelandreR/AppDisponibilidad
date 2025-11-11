@@ -199,7 +199,7 @@ export default function InstructorDashboard({ user, onLogout }) {
               </div>
               <div className="flex gap-2">
                 <Button 
-                  onClick={() => setShowSchedule(false)} 
+                  onClick={handleCancel} 
                   data-testid="cancel-button"
                   variant="outline" 
                   className="gap-2"
