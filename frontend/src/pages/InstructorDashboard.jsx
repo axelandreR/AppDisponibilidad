@@ -55,7 +55,7 @@ export default function InstructorDashboard({ user, onLogout }) {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (observations) => {
     setSaving(true);
     try {
       const token = localStorage.getItem('token');
@@ -63,6 +63,7 @@ export default function InstructorDashboard({ user, onLogout }) {
         `${API}/availability`,
         {
           instructor_id: user.instructor_id,
+          observaciones: observations,
           lunes: currentAvailability.lunes,
           martes: currentAvailability.martes,
           miercoles: currentAvailability.miercoles,
@@ -78,6 +79,7 @@ export default function InstructorDashboard({ user, onLogout }) {
 
       toast.success('Disponibilidad guardada exitosamente');
       setShowSchedule(false);
+      setObservationsModalOpen(false);
       loadAvailability();
     } catch (error) {
       console.error('Error saving availability:', error);
@@ -85,6 +87,10 @@ export default function InstructorDashboard({ user, onLogout }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveClick = () => {
+    setObservationsModalOpen(true);
   };
 
   const updateDayAvailability = (day, slots) => {
