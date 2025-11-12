@@ -205,15 +205,24 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        instructor_id: str = payload.get("sub")
-        if instructor_id is None:
+        user_id: str = payload.get("sub")
+        user_type: str = payload.get("user_type", "instructor")  # Por defecto instructor para compatibilidad
+        
+        if user_id is None:
             raise HTTPException(status_code=401, detail="Token inválido")
         
-        instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
-        if instructor is None:
-            raise HTTPException(status_code=401, detail="Instructor no encontrado")
+        # Buscar usuario según tipo
+        if user_type == "admin":
+            user = await db.admins.find_one({"admin_id": user_id}, {"_id": 0})
+            if user is None:
+                raise HTTPException(status_code=401, detail="Administrador no encontrado")
+        else:
+            # Buscar en instructors (mantener compatibilidad con tokens antiguos)
+            user = await db.instructors.find_one({"instructor_id": user_id}, {"_id": 0})
+            if user is None:
+                raise HTTPException(status_code=401, detail="Usuario no encontrado")
         
-        return instructor
+        return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expirado")
     except jwt.JWTError:
