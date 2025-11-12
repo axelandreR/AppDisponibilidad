@@ -115,15 +115,25 @@ export default function AdminDashboard({ user, onLogout }) {
                 <p className="text-sm text-slate-600" data-testid="admin-name">{user.nombre}</p>
               </div>
             </div>
-            <Button 
-              onClick={onLogout} 
-              data-testid="admin-logout-button"
-              variant="outline" 
-              className="gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Cerrar Sesión
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => setChangePasswordModalOpen(true)}
+                variant="outline"
+                className="gap-2 border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800"
+              >
+                <Key className="w-4 h-4" />
+                Cambiar Contraseña
+              </Button>
+              <Button 
+                onClick={onLogout} 
+                data-testid="admin-logout-button"
+                variant="outline" 
+                className="gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Cerrar Sesión
+              </Button>
+            </div>
           </div>
         </div>
       </header>
