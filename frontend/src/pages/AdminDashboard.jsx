@@ -239,6 +239,12 @@ export default function AdminDashboard({ user, onLogout }) {
           <TabsContent value="configuration">
             <ConfigurationPanel />
           </TabsContent>
+
+          {user.is_super_admin && (
+            <TabsContent value="administrators">
+              <AdminManagementPanel currentUser={user} />
+            </TabsContent>
+          )}
         </Tabs>
       </main>
 
