@@ -63,6 +63,7 @@ class InstructorUpdate(BaseModel):
     dni: Optional[str] = None
     nombre: Optional[str] = None
     email: Optional[EmailStr] = None
+    email_personal: Optional[str] = None
     rol: Optional[str] = None
     activo: Optional[bool] = None
 
