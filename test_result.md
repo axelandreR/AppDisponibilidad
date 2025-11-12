@@ -327,100 +327,112 @@ backend:
 
 frontend:
   - task: "Crear página ForgotPassword.jsx"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/pages/ForgotPassword.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Página para solicitar reseteo de contraseña"
+          comment: "Implementada página completa con formulario de solicitud de reseteo, validación y estado de éxito"
 
   - task: "Crear página ResetPassword.jsx"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/pages/ResetPassword.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Página para resetear contraseña con token"
+          comment: "Implementada página para resetear contraseña con token. Lee token de query params, valida contraseñas y muestra success"
 
   - task: "Crear componente ChangePasswordModal.jsx"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/components/ChangePasswordModal.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Modal para cambiar contraseña desde la aplicación"
+          comment: "Implementado modal para cambiar contraseña. Valida contraseña actual, nueva contraseña y confirma cambio"
 
   - task: "Agregar link 'Forgot Password' en LoginPage.jsx"
-    implemented: false
+    implemented: true
     working: "NA"
-    file: "/app/frontend/src/pages/LoginPage.jsx"
+    file: "/app/frontend/src/pages/Login.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Agregar enlace a página de forgot password"
+          comment: "Agregado enlace '¿Olvidaste tu contraseña?' en página de login que navega a /forgot-password"
 
   - task: "Crear componente AdminManagementPanel.jsx"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/components/AdminManagementPanel.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Panel para gestionar administradores (solo super admin)"
+          comment: "Implementado panel completo para gestionar admins. Solo visible para super admin. Incluye CRUD con modal y permisos checkboxes"
 
   - task: "Modificar AdminDashboard.jsx para incluir pestaña de Administradores"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/pages/AdminDashboard.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Agregar tab de Administradores que muestre AdminManagementPanel"
+          comment: "Agregada pestaña Administradores que muestra AdminManagementPanel. Solo visible si user.is_super_admin es true"
 
   - task: "Implementar ocultamiento de tabs según permisos en AdminDashboard"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/pages/AdminDashboard.jsx"
     stuck_count: 0
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Ocultar tabs de Instructores, Dashboard, Configuración según permisos del admin"
+          comment: "Implementadas funciones hasPermission y getDefaultTab. Tabs se ocultan según user.permissions array"
 
   - task: "Agregar botón/opción 'Change Password' en header/menú"
-    implemented: false
+    implemented: true
     working: "NA"
     file: "/app/frontend/src/pages/InstructorDashboard.jsx y AdminDashboard.jsx"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Pendiente implementación. Agregar opción en el menú de usuario para cambiar contraseña"
+          comment: "Agregado botón 'Cambiar Contraseña' en header de ambos dashboards que abre ChangePasswordModal"
+
+  - task: "Actualizar App.js con rutas de forgot-password y reset-password"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Agregadas rutas /forgot-password y /reset-password con componentes correspondientes"
 
 metadata:
   created_by: "main_agent"
