@@ -45,6 +45,7 @@ class Instructor(BaseModel):
     dni: str
     nombre: str
     email: EmailStr
+    email_personal: Optional[str] = None  # Email personal para reseteo de contraseña
     rol: str = "instructor"
     activo: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
