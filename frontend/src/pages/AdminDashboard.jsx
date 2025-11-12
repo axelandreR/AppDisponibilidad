@@ -53,6 +53,25 @@ export default function AdminDashboard({ user, onLogout }) {
     setBulkModalOpen(true);
   };
 
+  const handleBulkSave = () => {
+    setBulkModalOpen(false);
+    loadInstructors();
+  };
+
+  // Funciones para verificar permisos
+  const hasPermission = (permission) => {
+    if (user.is_super_admin) return true;
+    return user.permissions?.includes(permission);
+  };
+
+  const getDefaultTab = () => {
+    if (user.is_super_admin) return 'dashboard';
+    if (hasPermission('dashboard')) return 'dashboard';
+    if (hasPermission('instructors')) return 'instructors';
+    if (hasPermission('configuration')) return 'configuration';
+    return 'dashboard';
+  };
+
   const handleEdit = (instructor) => {
     setEditingInstructor(instructor);
     setModalOpen(true);
