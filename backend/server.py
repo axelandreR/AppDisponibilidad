@@ -913,6 +913,9 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_admin)):
 
 @api_router.get("/dashboard/consolidated-excel")
 async def download_consolidated_excel(current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de dashboard
+    await verify_admin_permission(current_user, "dashboard")
+    
     # Get config for period info
     config = await db.configuracion.find_one({}, {"_id": 0})
     periodo = config.get('periodo_academico', 'N/A') if config else 'N/A'
