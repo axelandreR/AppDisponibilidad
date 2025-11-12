@@ -702,6 +702,9 @@ async def change_password(request: ChangePasswordRequest, current_user: dict = D
 # Instructor endpoints (Admin only)
 @api_router.get("/instructors")
 async def get_instructors(current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     instructors = await db.instructors.find({}, {"_id": 0}).to_list(1000)
     
     for instructor in instructors:
@@ -713,6 +716,9 @@ async def get_instructors(current_user: dict = Depends(get_current_admin)):
 
 @api_router.post("/instructors", response_model=Instructor)
 async def create_instructor(instructor_data: InstructorCreate, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     existing = await db.instructors.find_one({"instructor_id": instructor_data.instructor_id})
     if existing:
         raise HTTPException(status_code=400, detail="El ID de instructor ya existe")
@@ -736,6 +742,9 @@ async def create_instructor(instructor_data: InstructorCreate, current_user: dic
 
 @api_router.put("/instructors/{instructor_id}", response_model=Instructor)
 async def update_instructor(instructor_id: str, update_data: InstructorUpdate, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     instructor = await db.instructors.find_one({"instructor_id": instructor_id})
     if not instructor:
         raise HTTPException(status_code=404, detail="Instructor no encontrado")
@@ -761,6 +770,9 @@ async def update_instructor(instructor_id: str, update_data: InstructorUpdate, c
 
 @api_router.delete("/instructors/{instructor_id}")
 async def delete_instructor(instructor_id: str, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     result = await db.instructors.delete_one({"instructor_id": instructor_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Instructor no encontrado")
@@ -771,6 +783,8 @@ async def delete_instructor(instructor_id: str, current_user: dict = Depends(get
 
 @api_router.post("/instructors/bulk-upload")
 async def bulk_upload_instructors(file: UploadFile = File(...), current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
     if not file.filename.endswith(('.xlsx', '.xls', '.csv')):
         raise HTTPException(status_code=400, detail="Formato de archivo no soportado. Use Excel (.xlsx, .xls) o CSV")
     
