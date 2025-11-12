@@ -300,6 +300,25 @@ export default function InstructorDashboard({ user, onLogout }) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        {/* Información del Periodo Académico */}
+        {config && config.periodo_academico && (
+          <Card className="shadow-xl border-0 backdrop-blur-sm bg-gradient-to-r from-blue-50 to-indigo-50" data-testid="period-info-card">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
+                  <CalendarIcon className="w-6 h-6 text-white" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-bold text-slate-800 text-lg">Periodo Académico: {config.periodo_academico}</h3>
+                  <p className="text-sm text-slate-600 mt-1">
+                    Duración del periodo: {new Date(config.inicio_periodo).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' })} - {new Date(config.fin_periodo).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' })}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="upload-card">
           <CardHeader className="border-b border-slate-100">
             <CardTitle className="text-xl font-bold text-slate-800">Cargar Disponibilidad</CardTitle>
