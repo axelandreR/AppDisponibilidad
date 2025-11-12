@@ -421,7 +421,246 @@ async def login(login_data: LoginRequest):
 async def get_me(current_user: dict = Depends(get_current_user)):
     user_data = current_user.copy()
     user_data.pop("dni", None)
+    if user_data.get("rol") == "admin":
+        user_data.pop("password", None)
     return user_data
+
+# Password Management Endpoints
+@api_router.post("/auth/forgot-password")
+async def forgot_password(request: ForgotPasswordRequest):
+    """
+    Solicitud de reseteo de contraseña para instructores.
+    El instructor debe proporcionar su ID y email personal.
+    """
+    try:
+        # Buscar instructor
+        instructor = await db.instructors.find_one(
+            {"instructor_id": request.instructor_id},
+            {"_id": 0}
+        )
+        
+        if not instructor:
+            # Por seguridad, siempre devolver el mismo mensaje
+            return {
+                "message": "Si los datos son correctos, recibirás un correo con instrucciones para resetear tu contraseña.",
+                "status": "pending"
+            }
+        
+        # Actualizar email personal si no existe
+        if not instructor.get("email_personal"):
+            await db.instructors.update_one(
+                {"instructor_id": request.instructor_id},
+                {"$set": {"email_personal": request.email_personal}}
+            )
+        
+        # Generar token de reseteo
+        reset_token, expires_at = generate_reset_token(
+            instructor["instructor_id"],
+            request.email_personal,
+            "instructor"
+        )
+        
+        # Guardar token en la base de datos
+        token_doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": instructor["instructor_id"],
+            "user_type": "instructor",
+            "token": reset_token,
+            "email": request.email_personal,
+            "expires_at": expires_at.isoformat(),
+            "used": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.password_reset_tokens.insert_one(token_doc)
+        
+        # Enviar email
+        await send_password_reset_email(
+            recipient_email=request.email_personal,
+            recipient_name=instructor.get("nombre", "Instructor"),
+            reset_token=reset_token
+        )
+        
+        return {
+            "message": "Si los datos son correctos, recibirás un correo con instrucciones para resetear tu contraseña.",
+            "status": "pending"
+        }
+        
+    except Exception as e:
+        logging.error(f"Error en forgot_password: {str(e)}")
+        return {
+            "message": "Si los datos son correctos, recibirás un correo con instrucciones para resetear tu contraseña.",
+            "status": "pending"
+        }
+
+@api_router.post("/auth/reset-password")
+async def reset_password(request: ResetPasswordRequest):
+    """
+    Resetear contraseña usando el token recibido por email
+    """
+    try:
+        # Verificar que las contraseñas coincidan
+        if request.new_password != request.confirm_password:
+            raise HTTPException(
+                status_code=400,
+                detail="Las contraseñas no coinciden"
+            )
+        
+        # Validar fortaleza de la contraseña
+        validate_password_strength(request.new_password)
+        
+        # Decodificar y verificar token
+        try:
+            payload = jwt.decode(request.token, SECRET_KEY, algorithms=[ALGORITHM])
+            user_id = payload.get("sub")
+            user_type = payload.get("user_type")
+            token_type = payload.get("type")
+            
+            if token_type != "password_reset":
+                raise HTTPException(status_code=400, detail="Token inválido")
+            
+        except jwt.ExpiredSignatureError:
+            raise HTTPException(
+                status_code=401,
+                detail="El token ha expirado. Por favor solicita un nuevo reseteo de contraseña."
+            )
+        except jwt.JWTError:
+            raise HTTPException(
+                status_code=401,
+                detail="Token inválido"
+            )
+        
+        # Verificar que el token no haya sido usado
+        token_record = await db.password_reset_tokens.find_one({
+            "token": request.token,
+            "user_id": user_id,
+            "used": False
+        })
+        
+        if not token_record:
+            raise HTTPException(
+                status_code=400,
+                detail="Token inválido o ya utilizado"
+            )
+        
+        # Hash de la nueva contraseña
+        hashed_password = hash_password(request.new_password)
+        
+        # Actualizar contraseña según el tipo de usuario
+        if user_type == "instructor":
+            result = await db.instructors.update_one(
+                {"instructor_id": user_id},
+                {"$set": {"dni": hashed_password}}
+            )
+        elif user_type == "admin":
+            result = await db.admins.update_one(
+                {"admin_id": user_id},
+                {"$set": {"password": hashed_password}}
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Tipo de usuario inválido")
+        
+        if result.modified_count == 0:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        
+        # Marcar token como usado
+        await db.password_reset_tokens.update_one(
+            {"token": request.token},
+            {"$set": {"used": True}}
+        )
+        
+        return {
+            "message": "Contraseña actualizada exitosamente. Ya puedes iniciar sesión con tu nueva contraseña.",
+            "status": "success"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error en reset_password: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Error al resetear la contraseña"
+        )
+
+@api_router.post("/auth/change-password")
+async def change_password(request: ChangePasswordRequest, current_user: dict = Depends(get_current_user)):
+    """
+    Cambiar contraseña para usuarios autenticados (instructores y admins)
+    """
+    try:
+        # Verificar que las contraseñas nuevas coincidan
+        if request.new_password != request.confirm_password:
+            raise HTTPException(
+                status_code=400,
+                detail="Las contraseñas nuevas no coinciden"
+            )
+        
+        # Validar fortaleza de la nueva contraseña
+        validate_password_strength(request.new_password)
+        
+        user_rol = current_user.get("rol")
+        
+        if user_rol == "instructor":
+            # Verificar contraseña actual del instructor
+            instructor = await db.instructors.find_one(
+                {"instructor_id": current_user["instructor_id"]},
+                {"_id": 0}
+            )
+            
+            if not instructor:
+                raise HTTPException(status_code=404, detail="Instructor no encontrado")
+            
+            if not verify_password(request.current_password, instructor["dni"]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="La contraseña actual es incorrecta"
+                )
+            
+            # Actualizar contraseña
+            hashed_password = hash_password(request.new_password)
+            await db.instructors.update_one(
+                {"instructor_id": current_user["instructor_id"]},
+                {"$set": {"dni": hashed_password}}
+            )
+            
+        elif user_rol == "admin":
+            # Verificar contraseña actual del admin
+            admin = await db.admins.find_one(
+                {"admin_id": current_user["admin_id"]},
+                {"_id": 0}
+            )
+            
+            if not admin:
+                raise HTTPException(status_code=404, detail="Administrador no encontrado")
+            
+            if not verify_password(request.current_password, admin["password"]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="La contraseña actual es incorrecta"
+                )
+            
+            # Actualizar contraseña
+            hashed_password = hash_password(request.new_password)
+            await db.admins.update_one(
+                {"admin_id": current_user["admin_id"]},
+                {"$set": {"password": hashed_password}}
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Tipo de usuario inválido")
+        
+        return {
+            "message": "Contraseña actualizada exitosamente",
+            "status": "success"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error en change_password: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Error al cambiar la contraseña"
+        )
 
 # Instructor endpoints (Admin only)
 @api_router.get("/instructors")
