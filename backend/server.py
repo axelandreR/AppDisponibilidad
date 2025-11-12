@@ -55,6 +55,7 @@ class InstructorCreate(BaseModel):
     dni: str
     nombre: str
     email: EmailStr
+    email_personal: Optional[str] = None
     rol: str = "instructor"
 
 class InstructorUpdate(BaseModel):
