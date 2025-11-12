@@ -10,6 +10,7 @@ import InstructorModal from '@/components/InstructorModal';
 import ConfigurationPanel from '@/components/ConfigurationPanel';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import DashboardPanel from '@/components/DashboardPanel';
+import AdminManagementPanel from '@/components/AdminManagementPanel';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
