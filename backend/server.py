@@ -405,26 +405,54 @@ async def root():
 # Auth endpoints
 @api_router.post("/auth/login", response_model=LoginResponse)
 async def login(login_data: LoginRequest):
+    # Intentar login como instructor primero
     instructor = await db.instructors.find_one(
         {"instructor_id": login_data.instructor_id},
         {"_id": 0}
     )
     
-    if not instructor:
-        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    if instructor:
+        if not instructor.get("activo", True):
+            raise HTTPException(status_code=401, detail="Cuenta inactiva")
+        
+        if not verify_password(login_data.dni, instructor["dni"]):
+            raise HTTPException(status_code=401, detail="Credenciales inválidas")
+        
+        access_token = create_access_token(data={
+            "sub": instructor["instructor_id"],
+            "user_type": "instructor"
+        })
+        
+        instructor_data = instructor.copy()
+        instructor_data.pop("dni", None)
+        
+        return LoginResponse(token=access_token, instructor=instructor_data)
     
-    if not instructor.get("activo", True):
-        raise HTTPException(status_code=401, detail="Instructor inactivo")
+    # Si no es instructor, intentar como admin
+    admin = await db.admins.find_one(
+        {"admin_id": login_data.instructor_id},
+        {"_id": 0}
+    )
     
-    if not verify_password(login_data.dni, instructor["dni"]):
-        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    if admin:
+        if not admin.get("activo", True):
+            raise HTTPException(status_code=401, detail="Cuenta inactiva")
+        
+        if not verify_password(login_data.dni, admin["password"]):
+            raise HTTPException(status_code=401, detail="Credenciales inválidas")
+        
+        access_token = create_access_token(data={
+            "sub": admin["admin_id"],
+            "user_type": "admin"
+        })
+        
+        admin_data = admin.copy()
+        admin_data.pop("password", None)
+        
+        return LoginResponse(token=access_token, instructor=admin_data)
     
-    access_token = create_access_token(data={"sub": instructor["instructor_id"]})
-    
-    instructor_data = instructor.copy()
-    instructor_data.pop("dni", None)
-    
-    return LoginResponse(token=access_token, instructor=instructor_data)
+    # Si no se encontró en ninguna colección
+    raise HTTPException(status_code=401, detail="Credenciales inválidas")
 
 @api_router.get("/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
