@@ -288,8 +288,17 @@ export default function InstructorDashboard({ user, onLogout }) {
                 <p className="text-sm text-slate-600" data-testid="user-name">{user.nombre}</p>
               </div>
             </div>
-            <Button 
-              onClick={onLogout} 
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => setChangePasswordModalOpen(true)}
+                variant="outline"
+                className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+              >
+                <Key className="w-4 h-4" />
+                Cambiar Contraseña
+              </Button>
+              <Button 
+                onClick={onLogout} 
               data-testid="logout-button"
               variant="outline" 
               className="gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
