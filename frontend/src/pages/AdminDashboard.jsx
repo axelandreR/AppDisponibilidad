@@ -238,10 +238,13 @@ export default function AdminDashboard({ user, onLogout }) {
               </CardContent>
             </Card>
           </TabsContent>
+          )}
 
-          <TabsContent value="configuration">
-            <ConfigurationPanel />
-          </TabsContent>
+          {hasPermission('configuration') && (
+            <TabsContent value="configuration">
+              <ConfigurationPanel />
+            </TabsContent>
+          )}
 
           {user.is_super_admin && (
             <TabsContent value="administrators">
