@@ -425,8 +425,8 @@ async def download_consolidated_excel(current_user: dict = Depends(get_current_a
     config = await db.configuracion.find_one({}, {"_id": 0})
     periodo = config.get('periodo_academico', 'N/A') if config else 'N/A'
     
-    # Get all instructors with availability
-    all_disponibilidad = await db.disponibilidad.find({}, {"_id": 0}).to_list(10000)
+    # Get all instructors
+    all_instructors = await db.instructors.find({"rol": "instructor"}, {"_id": 0}).to_list(1000)
     
     # Create Excel
     wb = Workbook()
@@ -436,6 +436,7 @@ async def download_consolidated_excel(current_user: dict = Depends(get_current_a
     # Styles
     header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
     header_font = Font(bold=True, color="FFFFFF", size=11)
+    na_fill = PatternFill(start_color="E0E0E0", end_color="E0E0E0", fill_type="solid")
     border = Border(
         left=Side(style='thin'),
         right=Side(style='thin'),
@@ -465,7 +466,115 @@ async def download_consolidated_excel(current_user: dict = Depends(get_current_a
         'domingo': 'DOMINGO'
     }
     
-    for disp in all_disponibilidad:
+    for instructor in all_instructors:
+        instructor_id = instructor['instructor_id']
+        nombre = instructor.get('nombre', 'N/A')
+        
+        # Get only the latest version (with check verde)
+        latest_disp = await db.disponibilidad.find_one(
+            {"instructor_id": instructor_id},
+            {"_id": 0},
+            sort=[("version", -1)]
+        )
+        
+        if not latest_disp:
+            # Instructor sin disponibilidad - agregar una fila con N/A
+            ws.cell(row=row_idx, column=1).value = periodo
+            ws.cell(row=row_idx, column=2).value = instructor_id
+            ws.cell(row=row_idx, column=3).value = nombre
+            ws.cell(row=row_idx, column=4).value = 'N/A'
+            ws.cell(row=row_idx, column=5).value = 'N/A'
+            ws.cell(row=row_idx, column=6).value = 'N/A'
+            ws.cell(row=row_idx, column=7).value = 'N/A'
+            
+            for col in range(1, 8):
+                cell = ws.cell(row=row_idx, column=col)
+                cell.border = border
+                cell.fill = na_fill
+                cell.alignment = Alignment(vertical='center')
+            
+            row_idx += 1
+            continue
+        
+        observacion = latest_disp.get('observaciones', '')
+        has_data = False
+        
+        # Process each day
+        for day_key, day_label in days_map.items():
+            slots = latest_disp.get(day_key, [])
+            
+            if len(slots) == 0:
+                continue
+            
+            has_data = True
+            
+            # Group consecutive slots
+            sorted_slots = sorted(slots, key=lambda x: x['hora_inicio'])
+            ranges = []
+            current_range = [sorted_slots[0]]
+            
+            for i in range(1, len(sorted_slots)):
+                if sorted_slots[i - 1]['hora_fin'] == sorted_slots[i]['hora_inicio']:
+                    current_range.append(sorted_slots[i])
+                else:
+                    ranges.append(current_range)
+                    current_range = [sorted_slots[i]]
+            ranges.append(current_range)
+            
+            # Write each range as a row
+            for range_slots in ranges:
+                ws.cell(row=row_idx, column=1).value = periodo
+                ws.cell(row=row_idx, column=2).value = instructor_id
+                ws.cell(row=row_idx, column=3).value = nombre
+                ws.cell(row=row_idx, column=4).value = day_label
+                ws.cell(row=row_idx, column=5).value = range_slots[0]['hora_inicio']
+                ws.cell(row=row_idx, column=6).value = range_slots[-1]['hora_fin']
+                ws.cell(row=row_idx, column=7).value = observacion
+                
+                for col in range(1, 8):
+                    ws.cell(row=row_idx, column=col).border = border
+                    ws.cell(row=row_idx, column=col).alignment = Alignment(vertical='center')
+                
+                row_idx += 1
+        
+        # Si el instructor tiene disponibilidad pero sin horarios marcados
+        if not has_data and latest_disp:
+            ws.cell(row=row_idx, column=1).value = periodo
+            ws.cell(row=row_idx, column=2).value = instructor_id
+            ws.cell(row=row_idx, column=3).value = nombre
+            ws.cell(row=row_idx, column=4).value = 'N/A'
+            ws.cell(row=row_idx, column=5).value = 'N/A'
+            ws.cell(row=row_idx, column=6).value = 'N/A'
+            ws.cell(row=row_idx, column=7).value = observacion if observacion else 'N/A'
+            
+            for col in range(1, 8):
+                cell = ws.cell(row=row_idx, column=col)
+                cell.border = border
+                cell.alignment = Alignment(vertical='center')
+            
+            row_idx += 1
+    
+    # Adjust column widths
+    ws.column_dimensions['A'].width = 20
+    ws.column_dimensions['B'].width = 15
+    ws.column_dimensions['C'].width = 35
+    ws.column_dimensions['D'].width = 15
+    ws.column_dimensions['E'].width = 22
+    ws.column_dimensions['F'].width = 22
+    ws.column_dimensions['G'].width = 50
+    
+    # Save to buffer
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    filename = f"disponibilidad_consolidada_{periodo}.xlsx"
+    
+    return Response(
+        content=output.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
         # Get instructor info
         instructor = await db.instructors.find_one(
             {"instructor_id": disp['instructor_id']},
