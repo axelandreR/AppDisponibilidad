@@ -101,3 +101,360 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  Implementar sistema de gestión de contraseñas y control de acceso basado en roles (RBAC) para administradores.
+  
+  Características requeridas:
+  1. Password Management:
+     - Agregar campo "email_personal" a instructores para reseteo de contraseña
+     - Implementar "Forgot Password" en login (envío de email a correo personal del instructor)
+     - Implementar "Reset Password" usando token enviado por email
+     - Implementar "Change Password" dentro de la aplicación para instructores y admins
+     - Validación de contraseña: mínimo 8 caracteres, mix de letras y números
+     
+  2. Role-Based Access Control (RBAC):
+     - Crear modelo de Admin con permisos configurables
+     - Permitir a super admin crear otros administradores con permisos limitados
+     - Permisos disponibles: "instructors", "dashboard", "configuration"
+     - Super admin tiene todos los permisos sin restricciones
+     - Verificar permisos en cada endpoint de admin
+
+backend:
+  - task: "Agregar campo email_personal al modelo Instructor"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Agregado campo email_personal (Optional[str]) al modelo Instructor, InstructorCreate e InstructorUpdate"
+
+  - task: "Crear modelos Admin, AdminCreate, AdminUpdate"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Creados modelos Admin con campos: admin_id, password, nombre, email, permissions (lista), is_super_admin (bool). Incluye AdminCreate y AdminUpdate"
+
+  - task: "Crear modelos para Password Management"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Creados modelos ForgotPasswordRequest, ResetPasswordRequest, ChangePasswordRequest, PasswordResetToken"
+
+  - task: "Implementar función validate_password_strength"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Función que valida mínimo 8 caracteres y que contenga letras y números"
+
+  - task: "Implementar función verify_admin_permission"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Función que verifica si un admin tiene el permiso requerido. Super admin siempre tiene acceso"
+
+  - task: "Implementar funciones generate_reset_token y send_password_reset_email"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "generate_reset_token crea JWT con expiración de 24h. send_password_reset_email usa SMTP con placeholders (requiere configuración en .env para funcionar)"
+
+  - task: "Endpoint POST /api/auth/forgot-password"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Recibe instructor_id y email_personal. Actualiza email_personal en DB si no existe. Genera token y envía email"
+
+  - task: "Endpoint POST /api/auth/reset-password"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Valida token JWT, verifica que no haya sido usado, actualiza contraseña (instructor o admin) y marca token como usado"
+
+  - task: "Endpoint POST /api/auth/change-password"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Para usuarios autenticados (instructores y admins). Verifica contraseña actual, valida nueva y actualiza"
+
+  - task: "Modificar endpoint POST /api/auth/login para soportar admins"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Login modificado para intentar primero como instructor, luego como admin. Token incluye user_type"
+
+  - task: "Modificar función get_current_user para soportar admins"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "get_current_user ahora busca en colección admins o instructors según user_type en el token JWT"
+
+  - task: "Endpoints de gestión de admins (GET, POST, PUT, DELETE /api/admins)"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Endpoints para CRUD de admins. Solo super admin puede gestionar otros admins. No se puede modificar/eliminar super admin"
+
+  - task: "Agregar verificación de permisos en endpoints de instructores"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Agregada llamada a verify_admin_permission('instructors') en endpoints GET, POST, PUT, DELETE /api/instructors"
+
+  - task: "Agregar verificación de permisos en endpoints de dashboard"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Agregada llamada a verify_admin_permission('dashboard') en endpoints /api/dashboard/stats y /api/dashboard/consolidated-excel"
+
+  - task: "Agregar verificación de permisos en endpoint de configuración"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Agregada llamada a verify_admin_permission('configuration') en endpoint PUT /api/configuracion/disponibilidad"
+
+  - task: "Script para crear super administrador inicial"
+    implemented: true
+    working: "NA"
+    file: "/app/scripts/create_super_admin.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Script Python para crear el primer super admin. Solicita datos interactivamente y valida contraseña"
+
+  - task: "Actualizar .env con variables SMTP"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/.env"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Agregadas variables SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, FRONTEND_URL como placeholders comentados"
+
+frontend:
+  - task: "Crear página ForgotPassword.jsx"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/pages/ForgotPassword.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Página para solicitar reseteo de contraseña"
+
+  - task: "Crear página ResetPassword.jsx"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/pages/ResetPassword.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Página para resetear contraseña con token"
+
+  - task: "Crear componente ChangePasswordModal.jsx"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/components/ChangePasswordModal.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Modal para cambiar contraseña desde la aplicación"
+
+  - task: "Agregar link 'Forgot Password' en LoginPage.jsx"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/pages/LoginPage.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Agregar enlace a página de forgot password"
+
+  - task: "Crear componente AdminManagementPanel.jsx"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/components/AdminManagementPanel.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Panel para gestionar administradores (solo super admin)"
+
+  - task: "Modificar AdminDashboard.jsx para incluir pestaña de Administradores"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/pages/AdminDashboard.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Agregar tab de Administradores que muestre AdminManagementPanel"
+
+  - task: "Implementar ocultamiento de tabs según permisos en AdminDashboard"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/pages/AdminDashboard.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Ocultar tabs de Instructores, Dashboard, Configuración según permisos del admin"
+
+  - task: "Agregar botón/opción 'Change Password' en header/menú"
+    implemented: false
+    working: "NA"
+    file: "/app/frontend/src/pages/InstructorDashboard.jsx y AdminDashboard.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Pendiente implementación. Agregar opción en el menú de usuario para cambiar contraseña"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 0
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Endpoint POST /api/auth/forgot-password"
+    - "Endpoint POST /api/auth/reset-password"
+    - "Endpoint POST /api/auth/change-password"
+    - "Endpoint POST /api/auth/login (con admins)"
+    - "Endpoints de gestión de admins"
+    - "Verificación de permisos en endpoints existentes"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: |
+      Backend completado con todas las funcionalidades:
+      1. Password Management implementado (forgot, reset, change)
+      2. RBAC implementado con modelo Admin y permisos
+      3. Login modificado para soportar admins
+      4. Endpoints de gestión de admins implementados
+      5. Verificación de permisos agregada a todos los endpoints de admin
+      6. Script para crear super admin inicial creado
+      7. Configuración SMTP agregada como placeholders en .env
+      
+      Pendiente:
+      - Implementación completa del frontend (páginas, componentes, modales)
+      - Testing de backend
+      - Testing de frontend
+      
+      Nota: El envío de emails no funcionará hasta que se configuren las credenciales SMTP en el .env
