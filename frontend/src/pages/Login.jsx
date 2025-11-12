@@ -12,6 +12,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 export default function Login({ onLogin }) {
+  const navigate = useNavigate();
   const [instructorId, setInstructorId] = useState('');
   const [dni, setDni] = useState('');
   const [loading, setLoading] = useState(false);
