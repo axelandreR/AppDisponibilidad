@@ -187,11 +187,14 @@ export default function AdminDashboard({ user, onLogout }) {
             )}
           </TabsList>
 
-          <TabsContent value="dashboard">
-            <DashboardPanel />
-          </TabsContent>
+          {hasPermission('dashboard') && (
+            <TabsContent value="dashboard">
+              <DashboardPanel />
+            </TabsContent>
+          )}
 
-          <TabsContent value="instructors">
+          {hasPermission('instructors') && (
+            <TabsContent value="instructors">
             <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="instructors-card">
               <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
                 <div className="flex items-center justify-between">
