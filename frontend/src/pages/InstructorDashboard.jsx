@@ -3,10 +3,11 @@ import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History } from 'lucide-react';
+import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History, Key } from 'lucide-react';
 import WeeklySchedule from '@/components/WeeklySchedule';
 import AvailabilityHistory from '@/components/AvailabilityHistory';
 import ObservationsModal from '@/components/ObservationsModal';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
