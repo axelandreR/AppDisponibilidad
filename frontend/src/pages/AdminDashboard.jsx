@@ -222,6 +222,14 @@ export default function AdminDashboard({ user, onLogout }) {
         onClose={() => setBulkModalOpen(false)}
         onSuccess={loadInstructors}
       />
+
+      <ChangePasswordModal
+        isOpen={changePasswordModalOpen}
+        onClose={() => setChangePasswordModalOpen(false)}
+        onSuccess={() => {
+          toast.success('Contraseña actualizada exitosamente');
+        }}
+      />
     </div>
   );
 }
