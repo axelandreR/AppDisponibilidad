@@ -382,6 +382,14 @@ export default function InstructorDashboard({ user, onLogout }) {
         onClose={() => setObservationsModalOpen(false)}
         onSave={handleSave}
       />
+
+      <ChangePasswordModal
+        isOpen={changePasswordModalOpen}
+        onClose={() => setChangePasswordModalOpen(false)}
+        onSuccess={() => {
+          toast.success('Contraseña actualizada exitosamente');
+        }}
+      />
     </div>
   );
 }
