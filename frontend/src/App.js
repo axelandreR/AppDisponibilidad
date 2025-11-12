@@ -56,6 +56,16 @@ function App() {
           />
           
           <Route 
+            path="/forgot-password" 
+            element={<ForgotPassword />} 
+          />
+          
+          <Route 
+            path="/reset-password" 
+            element={<ResetPassword />} 
+          />
+          
+          <Route 
             path="/dashboard" 
             element={
               user && user.rol === 'instructor' ? 
