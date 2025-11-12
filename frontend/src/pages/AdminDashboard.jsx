@@ -4,12 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { LogOut, Plus, Users, Settings, Upload, BarChart3 } from 'lucide-react';
+import { LogOut, Plus, Users, Settings, Upload, BarChart3, Key } from 'lucide-react';
 import InstructorTable from '@/components/InstructorTable';
 import InstructorModal from '@/components/InstructorModal';
 import ConfigurationPanel from '@/components/ConfigurationPanel';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import DashboardPanel from '@/components/DashboardPanel';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
