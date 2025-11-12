@@ -224,6 +224,38 @@ async def get_current_admin(current_user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="No tienes permisos de administrador")
     return current_user
 
+async def verify_admin_permission(current_admin: dict, required_permission: str):
+    """Verifica si el administrador tiene el permiso requerido"""
+    if current_admin.get("is_super_admin"):
+        return True
+    
+    permissions = current_admin.get("permissions", [])
+    if required_permission not in permissions:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"No tienes permiso para acceder a {required_permission}"
+        )
+    return True
+
+def validate_password_strength(password: str):
+    """Valida que la contraseña tenga al menos 8 caracteres, letras y números"""
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 8 caracteres"
+        )
+    
+    has_letter = any(c.isalpha() for c in password)
+    has_digit = any(c.isdigit() for c in password)
+    
+    if not (has_letter and has_digit):
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe contener letras y números"
+        )
+    
+    return True
+
 def calculate_hours_from_slots(slots):
     """Calcula el total de horas a partir de los slots de tiempo"""
     total_minutes = len(slots) * 30
