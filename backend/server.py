@@ -128,6 +128,62 @@ class ConfiguracionUpdate(BaseModel):
     fecha_inicio: Optional[str] = None
     fecha_fin: Optional[str] = None
 
+# Admin Models
+class Admin(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    admin_id: str
+    password: str  # Hashed password
+    nombre: str
+    email: EmailStr
+    rol: str = "admin"
+    permissions: List[str] = Field(default_factory=lambda: ["instructors", "dashboard", "configuration"])  # Permisos: instructors, dashboard, configuration
+    is_super_admin: bool = False  # Solo super admin puede crear otros admins
+    activo: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class AdminCreate(BaseModel):
+    admin_id: str
+    password: str
+    nombre: str
+    email: EmailStr
+    permissions: List[str] = Field(default_factory=lambda: ["instructors", "dashboard", "configuration"])
+
+class AdminUpdate(BaseModel):
+    admin_id: Optional[str] = None
+    nombre: Optional[str] = None
+    email: Optional[EmailStr] = None
+    permissions: Optional[List[str]] = None
+    activo: Optional[bool] = None
+
+# Password Management Models
+class ForgotPasswordRequest(BaseModel):
+    instructor_id: str
+    email_personal: EmailStr  # Email personal del instructor
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+    confirm_password: str
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
+class PasswordResetToken(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str  # instructor_id o admin_id
+    user_type: str  # "instructor" o "admin"
+    token: str
+    email: str
+    expires_at: datetime
+    used: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # Helper functions
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
