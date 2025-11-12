@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { LogOut, Plus, Users, Settings, Upload } from 'lucide-react';
+import { LogOut, Plus, Users, Settings, Upload, BarChart3 } from 'lucide-react';
 import InstructorTable from '@/components/InstructorTable';
 import InstructorModal from '@/components/InstructorModal';
 import ConfigurationPanel from '@/components/ConfigurationPanel';
 import BulkUploadModal from '@/components/BulkUploadModal';
+import DashboardPanel from '@/components/DashboardPanel';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -126,8 +127,12 @@ export default function AdminDashboard({ user, onLogout }) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Tabs defaultValue="instructors" className="space-y-6">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+        <Tabs defaultValue="dashboard" className="space-y-6">
+          <TabsList className="grid w-full max-w-2xl grid-cols-3">
+            <TabsTrigger value="dashboard" data-testid="dashboard-tab">
+              <BarChart3 className="w-4 h-4 mr-2" />
+              Dashboard
+            </TabsTrigger>
             <TabsTrigger value="instructors" data-testid="instructors-tab">
               <Users className="w-4 h-4 mr-2" />
               Instructores
@@ -137,6 +142,10 @@ export default function AdminDashboard({ user, onLogout }) {
               Configuración
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="dashboard">
+            <DashboardPanel />
+          </TabsContent>
 
           <TabsContent value="instructors">
             <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="instructors-card">
