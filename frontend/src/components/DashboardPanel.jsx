@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { BarChart3, Download, Users, CheckCircle2, XCircle, TrendingDown, Clock, Calendar } from 'lucide-react';
+import { BarChart3, Download, Users, CheckCircle2, XCircle, TrendingDown, Clock, Calendar, Search, Filter } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -14,6 +16,9 @@ export default function DashboardPanel() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [sortBy, setSortBy] = useState('name');
 
   useEffect(() => {
     loadStats();
@@ -74,6 +79,51 @@ export default function DashboardPanel() {
     });
   };
 
+  // Filtrar y ordenar instructores
+  const getFilteredAndSortedInstructors = () => {
+    if (!stats || !stats.instructors_list) return [];
+
+    let filtered = stats.instructors_list;
+
+    // Filtrar por búsqueda
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(instructor => 
+        instructor.instructor_id.toLowerCase().includes(query) ||
+        instructor.nombre.toLowerCase().includes(query)
+      );
+    }
+
+    // Filtrar por estado
+    if (filterStatus !== 'all') {
+      if (filterStatus === 'with') {
+        filtered = filtered.filter(i => i.has_availability);
+      } else if (filterStatus === 'without') {
+        filtered = filtered.filter(i => !i.has_availability);
+      }
+    }
+
+    // Ordenar
+    const sorted = [...filtered].sort((a, b) => {
+      switch (sortBy) {
+        case 'name':
+          return a.nombre.localeCompare(b.nombre);
+        case 'hours_desc':
+          return b.total_hours_week - a.total_hours_week;
+        case 'hours_asc':
+          return a.total_hours_week - b.total_hours_week;
+        case 'days_desc':
+          return b.days_with_availability - a.days_with_availability;
+        case 'days_asc':
+          return a.days_with_availability - b.days_with_availability;
+        default:
+          return 0;
+      }
+    });
+
+    return sorted;
+  };
+
   if (loading) {
     return <div className="text-center py-8">Cargando estadísticas...</div>;
   }
@@ -82,7 +132,8 @@ export default function DashboardPanel() {
     return <div className="text-center py-8">No se pudieron cargar las estadísticas</div>;
   }
 
-  const { summary, instructors_list, least_availability_top10 } = stats;
+  const { summary, least_availability_top10 } = stats;
+  const filteredInstructors = getFilteredAndSortedInstructors();
 
   return (
     <div className="space-y-6">
@@ -169,72 +220,122 @@ export default function DashboardPanel() {
             Estado y estadísticas de disponibilidad de cada instructor
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-6">
+        <CardContent className="p-6 space-y-4">
+          {/* Buscador y Filtros */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                placeholder="Buscar por ID o Nombre..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                data-testid="search-instructors-input"
+                className="pl-10"
+              />
+            </div>
+            
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger data-testid="filter-status-select">
+                <div className="flex items-center gap-2">
+                  <Filter className="w-4 h-4" />
+                  <SelectValue placeholder="Filtrar por estado" />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="with">Con Disponibilidad</SelectItem>
+                <SelectItem value="without">Sin Disponibilidad</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger data-testid="sort-by-select">
+                <SelectValue placeholder="Ordenar por" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Nombre (A-Z)</SelectItem>
+                <SelectItem value="hours_desc">Horas (Mayor a Menor)</SelectItem>
+                <SelectItem value="hours_asc">Horas (Menor a Mayor)</SelectItem>
+                <SelectItem value="days_desc">Días (Mayor a Menor)</SelectItem>
+                <SelectItem value="days_asc">Días (Menor a Mayor)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tabla con scroll */}
           <div className="rounded-lg border border-slate-200 overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
-                  <TableHead className="font-semibold">ID</TableHead>
-                  <TableHead className="font-semibold">Nombre</TableHead>
-                  <TableHead className="font-semibold">Estado</TableHead>
-                  <TableHead className="font-semibold">Actualizaciones</TableHead>
-                  <TableHead className="font-semibold">Última Actualización</TableHead>
-                  <TableHead className="font-semibold">Horas/Semana</TableHead>
-                  <TableHead className="font-semibold">Días Disponibles</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {instructors_list.length === 0 ? (
+            <div className="max-h-[440px] overflow-y-auto" data-testid="instructors-table-container">
+              <Table>
+                <TableHeader className="sticky top-0 bg-slate-50 z-10">
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-slate-500">
-                      No hay instructores registrados
-                    </TableCell>
+                    <TableHead className="font-semibold">ID</TableHead>
+                    <TableHead className="font-semibold">Nombre</TableHead>
+                    <TableHead className="font-semibold">Estado</TableHead>
+                    <TableHead className="font-semibold">Actualizaciones</TableHead>
+                    <TableHead className="font-semibold">Última Actualización</TableHead>
+                    <TableHead className="font-semibold">Horas/Semana</TableHead>
+                    <TableHead className="font-semibold">Días Disponibles</TableHead>
                   </TableRow>
-                ) : (
-                  instructors_list.map((instructor) => (
-                    <TableRow key={instructor.instructor_id} data-testid={`instructor-stats-${instructor.instructor_id}`}>
-                      <TableCell className="font-medium">{instructor.instructor_id}</TableCell>
-                      <TableCell>{instructor.nombre}</TableCell>
-                      <TableCell>
-                        {instructor.has_availability ? (
-                          <Badge className="bg-green-100 text-green-700 border-green-200">
-                            <CheckCircle2 className="w-3 h-3 mr-1" />
-                            Cargado
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-red-100 text-red-700 border-red-200">
-                            <XCircle className="w-3 h-3 mr-1" />
-                            Sin Cargar
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <span className="font-medium">{instructor.total_versions}</span>
-                          <span className="text-xs text-slate-500">versión{instructor.total_versions !== 1 ? 'es' : ''}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm">{formatDate(instructor.last_update)}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-4 h-4 text-blue-600" />
-                          <span className="font-medium">{instructor.total_hours_week}</span>
-                          <span className="text-xs text-slate-500">hrs</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Calendar className="w-4 h-4 text-green-600" />
-                          <span className="font-medium">{instructor.days_with_availability}</span>
-                          <span className="text-xs text-slate-500">día{instructor.days_with_availability !== 1 ? 's' : ''}</span>
-                        </div>
+                </TableHeader>
+                <TableBody>
+                  {filteredInstructors.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8 text-slate-500">
+                        {searchQuery || filterStatus !== 'all' 
+                          ? 'No se encontraron resultados'
+                          : 'No hay instructores registrados'}
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    filteredInstructors.map((instructor) => (
+                      <TableRow key={instructor.instructor_id} data-testid={`instructor-stats-${instructor.instructor_id}`}>
+                        <TableCell className="font-medium">{instructor.instructor_id}</TableCell>
+                        <TableCell>{instructor.nombre}</TableCell>
+                        <TableCell>
+                          {instructor.has_availability ? (
+                            <Badge className="bg-green-100 text-green-700 border-green-200">
+                              <CheckCircle2 className="w-3 h-3 mr-1" />
+                              Cargado
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-red-100 text-red-700 border-red-200">
+                              <XCircle className="w-3 h-3 mr-1" />
+                              Sin Cargar
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <span className="font-medium">{instructor.total_versions}</span>
+                            <span className="text-xs text-slate-500">versión{instructor.total_versions !== 1 ? 'es' : ''}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm">{formatDate(instructor.last_update)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Clock className="w-4 h-4 text-blue-600" />
+                            <span className="font-medium">{instructor.total_hours_week}</span>
+                            <span className="text-xs text-slate-500">hrs</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="w-4 h-4 text-green-600" />
+                            <span className="font-medium">{instructor.days_with_availability}</span>
+                            <span className="text-xs text-slate-500">día{instructor.days_with_availability !== 1 ? 's' : ''}</span>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </div>
+          
+          <p className="text-sm text-slate-600 text-center">
+            Mostrando {filteredInstructors.length} de {stats.instructors_list.length} instructor{stats.instructors_list.length !== 1 ? 'es' : ''}
+          </p>
         </CardContent>
       </Card>
 
