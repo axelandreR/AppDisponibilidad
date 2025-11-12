@@ -848,6 +848,9 @@ async def bulk_upload_instructors(file: UploadFile = File(...), current_user: di
 # Dashboard endpoints
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de dashboard
+    await verify_admin_permission(current_user, "dashboard")
+    
     # Get all instructors
     instructors = await db.instructors.find({"rol": "instructor"}, {"_id": 0}).to_list(1000)
     
