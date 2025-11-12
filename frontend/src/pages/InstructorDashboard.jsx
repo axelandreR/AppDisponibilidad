@@ -307,6 +307,7 @@ export default function InstructorDashboard({ user, onLogout }) {
               Cerrar Sesión
             </Button>
           </div>
+          </div>
         </div>
       </header>
 
