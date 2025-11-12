@@ -21,6 +21,7 @@ export default function AdminDashboard({ user, onLogout }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [editingInstructor, setEditingInstructor] = useState(null);
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
 
   useEffect(() => {
     loadInstructors();
