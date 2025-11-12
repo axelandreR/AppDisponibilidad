@@ -159,20 +159,32 @@ export default function AdminDashboard({ user, onLogout }) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList className="grid w-full max-w-2xl grid-cols-3">
-            <TabsTrigger value="dashboard" data-testid="dashboard-tab">
-              <BarChart3 className="w-4 h-4 mr-2" />
-              Dashboard
-            </TabsTrigger>
-            <TabsTrigger value="instructors" data-testid="instructors-tab">
-              <Users className="w-4 h-4 mr-2" />
-              Instructores
-            </TabsTrigger>
-            <TabsTrigger value="configuration" data-testid="configuration-tab">
-              <Settings className="w-4 h-4 mr-2" />
-              Configuración
-            </TabsTrigger>
+        <Tabs defaultValue={getDefaultTab()} className="space-y-6">
+          <TabsList className={`grid w-full max-w-3xl ${user.is_super_admin ? 'grid-cols-4' : `grid-cols-${[hasPermission('dashboard'), hasPermission('instructors'), hasPermission('configuration')].filter(Boolean).length}`}`}>
+            {hasPermission('dashboard') && (
+              <TabsTrigger value="dashboard" data-testid="dashboard-tab">
+                <BarChart3 className="w-4 h-4 mr-2" />
+                Dashboard
+              </TabsTrigger>
+            )}
+            {hasPermission('instructors') && (
+              <TabsTrigger value="instructors" data-testid="instructors-tab">
+                <Users className="w-4 h-4 mr-2" />
+                Instructores
+              </TabsTrigger>
+            )}
+            {hasPermission('configuration') && (
+              <TabsTrigger value="configuration" data-testid="configuration-tab">
+                <Settings className="w-4 h-4 mr-2" />
+                Configuración
+              </TabsTrigger>
+            )}
+            {user.is_super_admin && (
+              <TabsTrigger value="administrators" data-testid="administrators-tab">
+                <Shield className="w-4 h-4 mr-2" />
+                Administradores
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="dashboard">
