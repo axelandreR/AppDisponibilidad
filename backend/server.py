@@ -1070,6 +1070,9 @@ async def get_configuracion():
 
 @api_router.put("/configuracion/disponibilidad")
 async def update_configuracion(config_data: ConfiguracionUpdate, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de configuración
+    await verify_admin_permission(current_user, "configuration")
+    
     config_dict = config_data.model_dump()
     config_dict['updated_at'] = datetime.now(timezone.utc).isoformat()
     
@@ -1082,6 +1085,126 @@ async def update_configuracion(config_data: ConfiguracionUpdate, current_user: d
     await db.configuracion.insert_one(doc)
     
     return new_config
+
+# Admin Management Endpoints (RBAC - Role Based Access Control)
+@api_router.get("/admins")
+async def get_admins(current_user: dict = Depends(get_current_admin)):
+    """Obtener lista de administradores. Solo super admin puede ver todos."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede ver la lista de administradores"
+        )
+    
+    admins = await db.admins.find({}, {"_id": 0}).to_list(1000)
+    
+    # No enviar las contraseñas
+    for admin in admins:
+        admin.pop("password", None)
+        if isinstance(admin.get('created_at'), str):
+            admin['created_at'] = datetime.fromisoformat(admin['created_at'])
+    
+    return admins
+
+@api_router.post("/admins", response_model=Admin)
+async def create_admin(admin_data: AdminCreate, current_user: dict = Depends(get_current_admin)):
+    """Crear nuevo administrador. Solo super admin puede crear admins."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede crear otros administradores"
+        )
+    
+    # Verificar que no exista el admin_id
+    existing = await db.admins.find_one({"admin_id": admin_data.admin_id})
+    if existing:
+        raise HTTPException(status_code=400, detail="El ID de administrador ya existe")
+    
+    # Validar fortaleza de contraseña
+    validate_password_strength(admin_data.password)
+    
+    # Hash de la contraseña
+    hashed_password = hash_password(admin_data.password)
+    
+    # Crear admin
+    admin_dict = admin_data.model_dump()
+    admin_dict["password"] = hashed_password
+    admin_dict["is_super_admin"] = False  # Los admins creados nunca son super admins
+    
+    admin_obj = Admin(**admin_dict)
+    
+    doc = admin_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.admins.insert_one(doc)
+    
+    # Respuesta sin contraseña
+    response_data = admin_obj.model_dump()
+    response_data.pop("password", None)
+    
+    return Admin(**response_data, password="****")
+
+@api_router.put("/admins/{admin_id}", response_model=Admin)
+async def update_admin(admin_id: str, update_data: AdminUpdate, current_user: dict = Depends(get_current_admin)):
+    """Actualizar administrador. Solo super admin puede actualizar otros admins."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede actualizar otros administradores"
+        )
+    
+    admin = await db.admins.find_one({"admin_id": admin_id})
+    if not admin:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    
+    # No permitir modificar super admin
+    if admin.get("is_super_admin"):
+        raise HTTPException(
+            status_code=400,
+            detail="No se puede modificar al super administrador"
+        )
+    
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    
+    if update_dict:
+        await db.admins.update_one(
+            {"admin_id": admin_id},
+            {"$set": update_dict}
+        )
+    
+    updated_admin = await db.admins.find_one({"admin_id": admin_id}, {"_id": 0})
+    updated_admin.pop("password", None)
+    
+    if isinstance(updated_admin.get('created_at'), str):
+        updated_admin['created_at'] = datetime.fromisoformat(updated_admin['created_at'])
+    
+    return Admin(**updated_admin, password="****")
+
+@api_router.delete("/admins/{admin_id}")
+async def delete_admin(admin_id: str, current_user: dict = Depends(get_current_admin)):
+    """Eliminar administrador. Solo super admin puede eliminar admins."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede eliminar administradores"
+        )
+    
+    admin = await db.admins.find_one({"admin_id": admin_id})
+    if not admin:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    
+    # No permitir eliminar super admin
+    if admin.get("is_super_admin"):
+        raise HTTPException(
+            status_code=400,
+            detail="No se puede eliminar al super administrador"
+        )
+    
+    result = await db.admins.delete_one({"admin_id": admin_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    
+    return {"message": "Administrador eliminado exitosamente"}
 
 # Availability endpoints
 @api_router.get("/availability/{instructor_id}")
