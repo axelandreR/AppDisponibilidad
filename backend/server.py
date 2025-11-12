@@ -109,12 +109,18 @@ class ConfiguracionDisponibilidad(BaseModel):
     model_config = ConfigDict(extra="ignore")
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    periodo_academico: Optional[str] = None
+    inicio_periodo: Optional[str] = None
+    fin_periodo: Optional[str] = None
     habilitado: bool = True
     fecha_inicio: Optional[str] = None
     fecha_fin: Optional[str] = None
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ConfiguracionUpdate(BaseModel):
+    periodo_academico: Optional[str] = None
+    inicio_periodo: Optional[str] = None
+    fin_periodo: Optional[str] = None
     habilitado: bool
     fecha_inicio: Optional[str] = None
     fecha_fin: Optional[str] = None
@@ -158,6 +164,30 @@ async def get_current_admin(current_user: dict = Depends(get_current_user)):
     if current_user.get("rol") != "admin":
         raise HTTPException(status_code=403, detail="No tienes permisos de administrador")
     return current_user
+
+def calculate_hours_from_slots(slots):
+    """Calcula el total de horas a partir de los slots de tiempo"""
+    total_minutes = len(slots) * 30
+    return total_minutes / 60
+
+def calculate_total_hours_week(disponibilidad):
+    """Calcula el total de horas de disponibilidad en una semana"""
+    days = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+    total_hours = 0
+    for day in days:
+        slots = disponibilidad.get(day, [])
+        total_hours += calculate_hours_from_slots(slots)
+    return total_hours
+
+def count_days_with_availability(disponibilidad):
+    """Cuenta cuántos días tienen disponibilidad"""
+    days = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+    count = 0
+    for day in days:
+        slots = disponibilidad.get(day, [])
+        if len(slots) > 0:
+            count += 1
+    return count
 
 # Routes
 @api_router.get("/")
@@ -326,6 +356,187 @@ async def bulk_upload_instructors(file: UploadFile = File(...), current_user: di
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error procesando archivo: {str(e)}")
 
+# Dashboard endpoints
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(current_user: dict = Depends(get_current_admin)):
+    # Get all instructors
+    instructors = await db.instructors.find({"rol": "instructor"}, {"_id": 0}).to_list(1000)
+    
+    stats_list = []
+    instructors_with_availability = 0
+    instructors_without_availability = 0
+    
+    for instructor in instructors:
+        # Get latest availability
+        latest_disp = await db.disponibilidad.find_one(
+            {"instructor_id": instructor["instructor_id"]},
+            {"_id": 0},
+            sort=[("version", -1)]
+        )
+        
+        # Count total versions
+        total_versions = await db.disponibilidad.count_documents(
+            {"instructor_id": instructor["instructor_id"]}
+        )
+        
+        if latest_disp:
+            instructors_with_availability += 1
+            total_hours = calculate_total_hours_week(latest_disp)
+            days_count = count_days_with_availability(latest_disp)
+            
+            stats_list.append({
+                "instructor_id": instructor["instructor_id"],
+                "nombre": instructor["nombre"],
+                "has_availability": True,
+                "total_versions": total_versions,
+                "last_update": latest_disp.get("updated_at"),
+                "total_hours_week": round(total_hours, 2),
+                "days_with_availability": days_count
+            })
+        else:
+            instructors_without_availability += 1
+            stats_list.append({
+                "instructor_id": instructor["instructor_id"],
+                "nombre": instructor["nombre"],
+                "has_availability": False,
+                "total_versions": 0,
+                "last_update": None,
+                "total_hours_week": 0,
+                "days_with_availability": 0
+            })
+    
+    # Sort by total_hours_week to get instructors with least availability
+    stats_list_sorted = sorted(stats_list, key=lambda x: x['total_hours_week'])
+    least_availability = [s for s in stats_list_sorted if s['has_availability']][:10]
+    
+    return {
+        "summary": {
+            "total_instructors": len(instructors),
+            "with_availability": instructors_with_availability,
+            "without_availability": instructors_without_availability
+        },
+        "instructors_list": stats_list,
+        "least_availability_top10": least_availability
+    }
+
+@api_router.get("/dashboard/consolidated-excel")
+async def download_consolidated_excel(current_user: dict = Depends(get_current_admin)):
+    # Get config for period info
+    config = await db.configuracion.find_one({}, {"_id": 0})
+    periodo = config.get('periodo_academico', 'N/A') if config else 'N/A'
+    
+    # Get all instructors with availability
+    all_disponibilidad = await db.disponibilidad.find({}, {"_id": 0}).to_list(10000)
+    
+    # Create Excel
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Disponibilidad Consolidada"
+    
+    # Styles
+    header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF", size=11)
+    border = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+    
+    # Headers
+    headers = ['PERIODO', 'ID', 'APELLIDOS Y NOMBRES', 'DIA', 'INICIO DISPONIBILIDAD', 'FIN DISPONIBILIDAD', 'OBSERVACION']
+    for col, header in enumerate(headers, start=1):
+        cell = ws.cell(row=1, column=col)
+        cell.value = header
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+        cell.border = border
+    
+    # Data
+    row_idx = 2
+    days_map = {
+        'lunes': 'LUNES',
+        'martes': 'MARTES',
+        'miercoles': 'MIÉRCOLES',
+        'jueves': 'JUEVES',
+        'viernes': 'VIERNES',
+        'sabado': 'SÁBADO',
+        'domingo': 'DOMINGO'
+    }
+    
+    for disp in all_disponibilidad:
+        # Get instructor info
+        instructor = await db.instructors.find_one(
+            {"instructor_id": disp['instructor_id']},
+            {"_id": 0}
+        )
+        
+        if not instructor:
+            continue
+        
+        nombre = instructor.get('nombre', 'N/A')
+        instructor_id = disp['instructor_id']
+        observacion = disp.get('observaciones', '')
+        
+        # Process each day
+        for day_key, day_label in days_map.items():
+            slots = disp.get(day_key, [])
+            
+            if len(slots) == 0:
+                continue
+            
+            # Group consecutive slots
+            sorted_slots = sorted(slots, key=lambda x: x['hora_inicio'])
+            ranges = []
+            current_range = [sorted_slots[0]]
+            
+            for i in range(1, len(sorted_slots)):
+                if sorted_slots[i - 1]['hora_fin'] == sorted_slots[i]['hora_inicio']:
+                    current_range.append(sorted_slots[i])
+                else:
+                    ranges.append(current_range)
+                    current_range = [sorted_slots[i]]
+            ranges.append(current_range)
+            
+            # Write each range as a row
+            for range_slots in ranges:
+                ws.cell(row=row_idx, column=1).value = periodo
+                ws.cell(row=row_idx, column=2).value = instructor_id
+                ws.cell(row=row_idx, column=3).value = nombre
+                ws.cell(row=row_idx, column=4).value = day_label
+                ws.cell(row=row_idx, column=5).value = range_slots[0]['hora_inicio']
+                ws.cell(row=row_idx, column=6).value = range_slots[-1]['hora_fin']
+                ws.cell(row=row_idx, column=7).value = observacion
+                
+                for col in range(1, 8):
+                    ws.cell(row=row_idx, column=col).border = border
+                    ws.cell(row=row_idx, column=col).alignment = Alignment(vertical='center')
+                
+                row_idx += 1
+    
+    # Adjust column widths
+    ws.column_dimensions['A'].width = 20
+    ws.column_dimensions['B'].width = 15
+    ws.column_dimensions['C'].width = 35
+    ws.column_dimensions['D'].width = 15
+    ws.column_dimensions['E'].width = 22
+    ws.column_dimensions['F'].width = 22
+    ws.column_dimensions['G'].width = 50
+    
+    # Save to buffer
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    filename = f"disponibilidad_consolidada_{periodo}.xlsx"
+    
+    return Response(
+        content=output.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
 # Configuration endpoints (Admin only)
 @api_router.get("/configuracion/disponibilidad")
 async def get_configuracion():
@@ -408,7 +619,6 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
     if current_user["rol"] != "admin" and current_user["instructor_id"] != instructor_id:
         raise HTTPException(status_code=403, detail="No autorizado")
     
-    # Obtener la última disponibilidad
     latest = await db.disponibilidad.find_one(
         {"instructor_id": instructor_id},
         {"_id": 0},
@@ -418,12 +628,10 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
     if not latest:
         raise HTTPException(status_code=404, detail="No se encontró disponibilidad")
     
-    # Crear Excel
     wb = Workbook()
     ws = wb.active
     ws.title = "Disponibilidad"
     
-    # Estilos
     header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
     header_font = Font(bold=True, color="FFFFFF", size=12)
     available_fill = PatternFill(start_color="70AD47", end_color="70AD47", fill_type="solid")
@@ -434,7 +642,6 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
         bottom=Side(style='thin')
     )
     
-    # Información del instructor
     instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
     ws['A1'] = "DISPONIBILIDAD HORARIA"
     ws['A1'].font = Font(bold=True, size=14)
@@ -446,7 +653,6 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
     if latest.get('observaciones'):
         ws['A6'] = f"Observaciones: {latest['observaciones']}"
     
-    # Encabezados
     start_row = 8
     days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
     day_keys = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
@@ -459,7 +665,6 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
         cell.alignment = Alignment(horizontal='center', vertical='center')
         cell.border = border
     
-    # Obtener todos los horarios
     all_slots = set()
     for day_key in day_keys:
         slots = latest.get(day_key, [])
@@ -468,7 +673,6 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
     
     sorted_slots = sorted(list(all_slots))
     
-    # Llenar datos
     for row_idx, time_slot in enumerate(sorted_slots, start=start_row + 1):
         for col_idx, day_key in enumerate(day_keys, start=1):
             cell = ws.cell(row=row_idx, column=col_idx)
@@ -487,11 +691,9 @@ async def download_availability_excel(instructor_id: str, current_user: dict = D
             cell.alignment = Alignment(horizontal='center', vertical='center')
             cell.border = border
     
-    # Ajustar ancho de columnas
     for col in range(1, 8):
         ws.column_dimensions[chr(64 + col)].width = 20
     
-    # Guardar en buffer
     output = io.BytesIO()
     wb.save(output)
     output.seek(0)
