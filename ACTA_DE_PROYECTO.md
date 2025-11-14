@@ -111,10 +111,11 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 #### Seguridad y Autenticación
 - ✅ Hashing de contraseñas con bcrypt
 - ✅ Autenticación JWT con expiración
-- ✅ Tokens de reseteo de contraseña con validez de 24h
-- ✅ Validación de fortaleza de contraseñas
-- ✅ Middleware de verificación de permisos
+- ✅ Reseteo simple de contraseña con validación ID + DNI
+- ✅ Validación de fortaleza de contraseñas (8+ caracteres, letras y números)
+- ✅ Middleware de verificación de permisos (RBAC)
 - ✅ Protección contra acceso no autorizado
+- ✅ Cambio de contraseña para usuarios autenticados
 
 #### Reportería
 - ✅ Reporte Excel consolidado de todos los instructores
