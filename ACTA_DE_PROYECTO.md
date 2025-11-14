@@ -634,20 +634,19 @@ Ver sección 7.3 para listado completo de endpoints API.
 Ver archivo `/app/CONFIGURACION.md` sección 6 para listado completo de variables de entorno.
 
 ### Anexo E: Capturas de Pantalla
-13 capturas de pantalla profesionales que documentan todas las interfaces:
-1. Login Page
-2. Forgot Password
-3. Reset Password
-4. Instructor Dashboard
-5. Change Password Modal (Instructor)
-6. Availability Calendar
-7. Admin Dashboard - Stats
-8. Admin - Instructores
-9. Admin - Configuración
-10. Admin - Administradores
-11. Create Admin Modal
-12. Change Password Modal (Admin)
-13. Availability Calendar Detail
+12 capturas de pantalla profesionales que documentan todas las interfaces:
+1. Login Page (con link "¿Olvidaste tu contraseña?")
+2. Cambiar Contraseña (ID + DNI + Nueva contraseña)
+3. Instructor Dashboard
+4. Change Password Modal (Instructor)
+5. Availability Calendar
+6. Admin Dashboard - Stats
+7. Admin - Instructores
+8. Admin - Configuración
+9. Admin - Administradores
+10. Create Admin Modal
+11. Change Password Modal (Admin)
+12. Availability Calendar Detail
 
 ---
 
