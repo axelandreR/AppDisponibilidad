@@ -715,3 +715,71 @@ JWT_SECRET_KEY="your-secret-key-change-in-production"
 
 **Fecha de Elaboración:** Noviembre 2025  
 **Última Actualización:** Noviembre 2025
+
+---
+
+## 23. CAMBIOS Y EVOLUCIÓN DEL PROYECTO
+
+### 23.1 Simplificación del Sistema de Recuperación de Contraseñas
+
+**Decisión Estratégica:** Durante el desarrollo, se tomó la decisión de simplificar el sistema de gestión de contraseñas, eliminando la dependencia de infraestructura externa de emails.
+
+#### **Versión Inicial Planificada (No Implementada)**
+- ✉️ Envío automático de emails vía SMTP
+- 🔗 Links de reseteo con tokens JWT temporales
+- ⏱️ Tokens con expiración de 24 horas
+- 📧 Plantillas HTML profesionales
+- 🔌 Integración con servicios de email (Microsoft 365, Gmail, SendGrid)
+- 💾 Colección de base de datos para tokens de reseteo
+
+**Razones para el Cambio:**
+1. **Complejidad Operativa:** Requiere configuración y mantenimiento de credenciales SMTP
+2. **Dependencia Externa:** Sistema depende de servicios de email de terceros
+3. **Uso Interno:** El sistema es para uso interno institucional controlado
+4. **Simplicidad:** Los usuarios conocen o pueden recuperar su DNI actual
+5. **Inmediatez:** No hay demora esperando emails
+
+#### **Versión Simplificada Implementada**
+- 🔐 Validación con ID + DNI/Contraseña actual
+- ⚡ Cambio inmediato de contraseña sin esperas
+- 🚫 Sin dependencias de servicios externos
+- ✅ Autogestión completa por parte del usuario
+- 💪 Sistema robusto sin puntos de falla externos
+
+### 23.2 Beneficios de la Implementación Actual
+
+| Aspecto | Versión Compleja | Versión Simple |
+|---------|------------------|----------------|
+| **Configuración** | Requiere SMTP, credenciales, testing | Lista para usar inmediatamente |
+| **Dependencias** | Email service, internet, SMTP | Solo aplicación web |
+| **Tiempo de Recuperación** | 5-15 minutos (con emails) | < 1 minuto |
+| **Mantenimiento** | Requiere gestión de credenciales | Mantenimiento mínimo |
+| **Seguridad** | Validación por email | Validación por DNI conocido |
+| **Fallas Posibles** | SMTP down, emails spam, delays | Prácticamente ninguna |
+
+### 23.3 Migración Futura
+
+El sistema está **preparado para migración futura** al sistema avanzado de emails:
+
+✅ **Campo `email_personal` ya existe** en la base de datos de instructores  
+✅ **Arquitectura backend modular** permite agregar endpoints de email sin refactorización  
+✅ **Frontend separado** facilita agregar nueva UI de reseteo avanzado  
+✅ **Documentación completa** del sistema planificado en esta acta  
+
+**Esfuerzo Estimado para Migración:**
+- Backend: 4-6 horas (agregar endpoints email, SMTP, tokens)
+- Frontend: 2-3 horas (página reset con token, actualizar forgot password)
+- Testing: 2-3 horas
+- **Total: 8-12 horas de desarrollo**
+
+### 23.4 Recomendación
+
+**Para la mayoría de instituciones educativas con uso interno:**  
+✅ La versión simplificada actual es **suficiente y recomendada**
+
+**Considerar migración a sistema avanzado si:**
+- La institución tiene >1000 usuarios
+- Se requiere acceso externo (fuera de campus)
+- Los usuarios frecuentemente olvidan sus credenciales
+- Existe equipo IT para gestionar infraestructura SMTP
+- Se necesita auditoría avanzada de recuperación de contraseñas
