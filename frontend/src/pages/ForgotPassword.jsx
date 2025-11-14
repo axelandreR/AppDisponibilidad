@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Mail, Send, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Lock, CheckCircle, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 const ForgotPassword = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     instructor_id: '',
-    email_personal: ''
+    dni: '',
+    new_password: '',
+    confirm_password: ''
   });
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
