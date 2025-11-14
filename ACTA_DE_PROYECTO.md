@@ -125,7 +125,7 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 
 ### 5.2 Fuera del Alcance
 
-#### Funcionalidades NO Incluidas
+#### Funcionalidades NO Incluidas (Versión Actual)
 - ❌ Integración con sistemas de gestión académica (SIS/LMS)
 - ❌ Notificaciones push móviles
 - ❌ Aplicación móvil nativa (iOS/Android)
@@ -137,8 +137,17 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 - ❌ Sistema de aprobación multinivel
 - ❌ Auditoría detallada con logs de todas las acciones
 
+#### Funcionalidades Pospuestas para Implementación Futura
+- 📧 **Sistema Avanzado de Recuperación de Contraseña:**
+  - Envío de emails automático vía SMTP
+  - Tokens JWT de reseteo con expiración temporal
+  - Links de recuperación enviados a email personal
+  - Integración con servicios de email (Microsoft 365, Gmail, SendGrid)
+  - Plantillas HTML profesionales para emails
+  - Sistema de verificación por correo electrónico
+
 #### Limitaciones Conocidas
-- ⚠️ Envío de emails requiere configuración manual de credenciales SMTP
+- ⚠️ Sistema de recuperación de contraseña requiere conocer DNI actual
 - ⚠️ Sin sincronización con calendarios externos (Google Calendar, Outlook)
 - ⚠️ Interfaz disponible solo en español
 - ⚠️ Sin soporte para múltiples zonas horarias
