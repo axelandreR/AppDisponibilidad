@@ -636,7 +636,29 @@ Ver sección 7.3 para listado completo de endpoints API.
 - ✅ Agregado: `/api/auth/reset-password-simple` (reseteo con ID + DNI)
 
 ### Anexo D: Variables de Entorno
-Ver archivo `/app/CONFIGURACION.md` sección 6 para listado completo de variables de entorno.
+
+**Variables Actualmente Utilizadas:**
+```env
+# Base de datos
+MONGO_URL="mongodb://localhost:27017"
+DB_NAME="test_database"
+
+# CORS
+CORS_ORIGINS="*"
+
+# JWT
+JWT_SECRET_KEY="your-secret-key-change-in-production"
+```
+
+**Variables para Implementación Futura (Sistema Avanzado de Emails):**
+```env
+# SMTP (No implementado en versión actual)
+# SMTP_HOST=smtp.office365.com
+# SMTP_PORT=587
+# SMTP_USERNAME=tu-email@dominio.com
+# SMTP_PASSWORD=tu-contraseña-de-aplicación
+# FRONTEND_URL=http://localhost:3000
+```
 
 ### Anexo E: Capturas de Pantalla
 12 capturas de pantalla profesionales que documentan todas las interfaces:
