@@ -158,12 +158,9 @@ class AdminUpdate(BaseModel):
     activo: Optional[bool] = None
 
 # Password Management Models
-class ForgotPasswordRequest(BaseModel):
+class SimpleResetPasswordRequest(BaseModel):
     instructor_id: str
-    email_personal: EmailStr  # Email personal del instructor
-
-class ResetPasswordRequest(BaseModel):
-    token: str
+    dni: str
     new_password: str
     confirm_password: str
 
@@ -171,18 +168,6 @@ class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
     confirm_password: str
-
-class PasswordResetToken(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    user_id: str  # instructor_id o admin_id
-    user_type: str  # "instructor" o "admin"
-    token: str
-    email: str
-    expires_at: datetime
-    used: bool = False
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Helper functions
 def hash_password(password: str) -> str:
