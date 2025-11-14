@@ -91,19 +91,16 @@ const ForgotPassword = () => {
               <CheckCircle className="w-12 h-12 text-green-600" />
             </div>
             <h2 className="text-2xl font-bold text-gray-800 mb-2">
-              ¡Correo Enviado!
+              ¡Contraseña Actualizada!
             </h2>
             <p className="text-gray-600">
-              Si los datos son correctos, recibirás un correo con instrucciones para resetear tu contraseña.
+              Tu contraseña ha sido cambiada exitosamente. Ya puedes iniciar sesión con tu nueva contraseña.
             </p>
           </div>
 
           <div className="bg-blue-50 p-4 rounded-lg mb-6">
             <p className="text-sm text-blue-800">
-              <strong>Revisa tu bandeja de entrada:</strong> {formData.email_personal}
-            </p>
-            <p className="text-xs text-blue-600 mt-2">
-              Si no recibes el correo en unos minutos, revisa tu carpeta de spam.
+              Serás redirigido al login en unos segundos...
             </p>
           </div>
 
@@ -111,7 +108,7 @@ const ForgotPassword = () => {
             onClick={() => navigate('/login')}
             className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
           >
-            Volver al Login
+            Ir al Login Ahora
           </button>
         </div>
       </div>
