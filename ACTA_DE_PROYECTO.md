@@ -693,6 +693,7 @@ JWT_SECRET_KEY="your-secret-key-change-in-production"
 | Versión | Fecha | Autor | Descripción de Cambios |
 |---------|-------|-------|------------------------|
 | 1.0 | Nov 2025 | Emergent AI Engineer | Versión inicial - Proyecto completado |
+| 1.1 | Nov 2025 | Emergent AI Engineer | Simplificación sistema de contraseñas - Eliminación de dependencia SMTP |
 
 ---
 
