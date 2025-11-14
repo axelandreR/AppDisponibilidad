@@ -215,11 +215,10 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 
 | Colección | Propósito | Documentos Estimados |
 |-----------|-----------|---------------------|
-| `instructors` | Datos de instructores | 50-500 |
-| `admins` | Cuentas de administrador | 5-20 |
-| `disponibilidad` | Registros de disponibilidad | 500-5000 |
-| `configuracion` | Configuración del sistema | 1 |
-| `password_reset_tokens` | Tokens de reseteo temporal | 10-100 |
+| `instructors` | Datos de instructores (incluye email_personal) | 50-500 |
+| `admins` | Cuentas de administrador con permisos RBAC | 5-20 |
+| `disponibilidad` | Registros de disponibilidad por instructor | 500-5000 |
+| `configuracion` | Configuración del sistema (periodo, ventanas) | 1 |
 
 ### 7.3 Endpoints API Principales
 
