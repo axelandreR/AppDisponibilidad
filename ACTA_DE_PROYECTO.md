@@ -333,11 +333,11 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 
 1. ✅ Los instructores tienen acceso a computadora con navegador web moderno
 2. ✅ Existe conectividad a internet estable en las instalaciones
-3. ✅ La institución puede proveer credenciales SMTP para envío de emails
+3. ✅ Los instructores conocen o pueden recuperar su DNI/contraseña actual
 4. ✅ El personal administrativo tiene conocimientos básicos de Excel
 5. ✅ El periodo académico es semestral o cuatrimestral (no cambia semanalmente)
-6. ✅ Los instructores tienen correos electrónicos personales activos
-7. ✅ El Super Administrador será una persona de confianza con conocimientos técnicos básicos
+6. ✅ El Super Administrador será una persona de confianza con conocimientos técnicos básicos
+7. ✅ El sistema se usa en ambiente controlado (uso interno institucional)
 
 ---
 
