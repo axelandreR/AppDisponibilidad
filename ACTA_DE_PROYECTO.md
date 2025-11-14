@@ -55,12 +55,12 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 - [x] Identificar visualmente la versión "final" de cada instructor
 - [x] Permitir actualización de disponibilidad múltiples veces durante el periodo
 
-#### 4.2 Gestión de Contraseñas
-- [x] Implementar funcionalidad "Forgot Password" con envío de emails
-- [x] Permitir reseteo de contraseña mediante tokens JWT con expiración de 24 horas
-- [x] Habilitar cambio de contraseña para usuarios autenticados
+#### 4.2 Gestión de Contraseñas (Sistema Simplificado)
+- [x] Implementar reseteo simple de contraseña con validación ID + DNI
+- [x] Habilitar cambio de contraseña para usuarios autenticados desde dashboard
 - [x] Validar fortaleza de contraseñas (mínimo 8 caracteres, letras y números)
-- [x] Almacenar correos personales de instructores para recuperación
+- [x] Permitir autogestión de contraseñas sin intervención administrativa
+- [x] Campo email_personal almacenado para implementación futura
 
 #### 4.3 Control de Acceso Basado en Roles (RBAC)
 - [x] Crear modelo de administrador con permisos configurables
