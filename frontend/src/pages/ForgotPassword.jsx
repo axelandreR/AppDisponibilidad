@@ -24,13 +24,40 @@ const ForgotPassword = () => {
     setError('');
   };
 
+  const validatePassword = () => {
+    if (formData.new_password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres');
+      return false;
+    }
+
+    const hasLetter = /[a-zA-Z]/.test(formData.new_password);
+    const hasDigit = /\d/.test(formData.new_password);
+
+    if (!hasLetter || !hasDigit) {
+      setError('La contraseña debe contener letras y números');
+      return false;
+    }
+
+    if (formData.new_password !== formData.confirm_password) {
+      setError('Las contraseñas no coinciden');
+      return false;
+    }
+
+    return true;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    if (!validatePassword()) {
+      return;
+    }
+
     setLoading(true);
     setError('');
 
     try {
-      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/forgot-password`, {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/reset-password-simple`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -42,8 +69,11 @@ const ForgotPassword = () => {
 
       if (response.ok) {
         setSuccess(true);
+        setTimeout(() => {
+          navigate('/login');
+        }, 3000);
       } else {
-        setError(data.detail || 'Error al procesar la solicitud');
+        setError(data.detail || 'Error al cambiar la contraseña');
       }
     } catch (err) {
       setError('Error de conexión con el servidor');
