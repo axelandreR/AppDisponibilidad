@@ -531,14 +531,20 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 - ⚠️ **Gestión de Tokens JWT:** Manejo correcto de expiración y renovación
 
 ### 18.3 Recomendaciones para Futuras Versiones
-1. 📱 Desarrollar aplicación móvil nativa (iOS/Android)
-2. 🔔 Implementar sistema de notificaciones push
-3. 🌐 Agregar soporte multiidioma (inglés, portugués)
-4. 📊 Dashboard con gráficas interactivas avanzadas
-5. 🔗 Integración con sistemas LMS/SIS existentes
-6. 📅 Sincronización con calendarios externos (Google, Outlook)
-7. 🤖 Sugerencias automáticas basadas en disponibilidad histórica
-8. 📧 Notificaciones automáticas antes de cierre de ventana
+1. 📧 **Sistema Avanzado de Recuperación de Contraseña** (prioridad alta)
+   - Envío automático de emails vía SMTP
+   - Tokens JWT temporales con links de reseteo
+   - Integración con Microsoft 365 / Gmail
+   - Templates HTML profesionales
+2. 📱 Desarrollar aplicación móvil nativa (iOS/Android)
+3. 🔔 Implementar sistema de notificaciones push
+4. 🌐 Agregar soporte multiidioma (inglés, portugués)
+5. 📊 Dashboard con gráficas interactivas avanzadas
+6. 🔗 Integración con sistemas LMS/SIS existentes
+7. 📅 Sincronización con calendarios externos (Google, Outlook)
+8. 🤖 Sugerencias automáticas basadas en disponibilidad histórica
+9. 🔐 Autenticación de dos factores (2FA)
+10. 📧 Notificaciones automáticas antes de cierre de ventana
 
 ---
 
