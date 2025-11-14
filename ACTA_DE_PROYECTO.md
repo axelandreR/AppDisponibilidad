@@ -627,8 +627,13 @@ Este documento es considerado aprobado cuando:
 - Contraseña: `Test123`
 - Email Personal: `prueba.instructor@gmail.com`
 
-### Anexo C: Endpoints Completos (25 endpoints)
+### Anexo C: Endpoints Completos (24 endpoints)
 Ver sección 7.3 para listado completo de endpoints API.
+
+**Cambios respecto a versión anterior:**
+- ❌ Eliminado: `/api/auth/forgot-password` (sistema con emails)
+- ❌ Eliminado: `/api/auth/reset-password` (sistema con tokens JWT)
+- ✅ Agregado: `/api/auth/reset-password-simple` (reseteo con ID + DNI)
 
 ### Anexo D: Variables de Entorno
 Ver archivo `/app/CONFIGURACION.md` sección 6 para listado completo de variables de entorno.
