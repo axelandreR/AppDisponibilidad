@@ -176,8 +176,7 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 | Entregable | Descripción | Estado |
 |------------|-------------|--------|
 | Página de Login | Autenticación unificada + link forgot password | ✅ Completado |
-| Forgot Password | Solicitud de reseteo con email personal | ✅ Completado |
-| Reset Password | Establecer nueva contraseña con token | ✅ Completado |
+| Forgot Password | Reseteo simple con ID + DNI + Nueva contraseña | ✅ Completado |
 | Dashboard Instructor | Vista principal con calendario y historial | ✅ Completado |
 | Dashboard Admin | 4 tabs: Dashboard, Instructores, Config, Admins | ✅ Completado |
 | Modales | Change Password, Observaciones, CRUD modals | ✅ Completado |
