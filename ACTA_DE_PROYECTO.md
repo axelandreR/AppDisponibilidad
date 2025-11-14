@@ -223,12 +223,11 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 
 ### 7.3 Endpoints API Principales
 
-#### Autenticación (5 endpoints)
-- `POST /api/auth/login` - Login unificado
-- `GET /api/auth/me` - Usuario actual
-- `POST /api/auth/forgot-password` - Solicitar reseteo
-- `POST /api/auth/reset-password` - Resetear con token
-- `POST /api/auth/change-password` - Cambiar contraseña
+#### Autenticación (4 endpoints)
+- `POST /api/auth/login` - Login unificado (instructores y admins)
+- `GET /api/auth/me` - Obtener usuario actual autenticado
+- `POST /api/auth/reset-password-simple` - Reseteo simple con ID + DNI
+- `POST /api/auth/change-password` - Cambiar contraseña (usuario autenticado)
 
 #### Instructores (6 endpoints)
 - `GET /api/instructors` - Listar instructores
