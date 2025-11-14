@@ -128,13 +128,13 @@ const ForgotPassword = () => {
 
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Mail className="w-8 h-8 text-blue-600" />
+            <Lock className="w-8 h-8 text-blue-600" />
           </div>
           <h2 className="text-3xl font-bold text-gray-800 mb-2">
-            ¿Olvidaste tu contraseña?
+            Cambiar Contraseña
           </h2>
           <p className="text-gray-600">
-            Ingresa tu ID de instructor y correo personal para recibir instrucciones
+            Ingresa tu ID, DNI actual y tu nueva contraseña
           </p>
         </div>
 
