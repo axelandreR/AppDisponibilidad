@@ -558,15 +558,15 @@ Desarrollar un sistema web integral que permita la gestión eficiente de disponi
 
 ### 19.2 Requisitos Organizacionales
 - ✅ Lista de instructores con IDs únicos
-- ✅ Correos electrónicos institucionales/personales de instructores
-- ✅ Credenciales SMTP para envío de emails (Microsoft 365, Gmail, etc.)
+- ✅ DNI o contraseña inicial para cada instructor
 - ✅ Definición de Super Administrador
-- ✅ Políticas de contraseñas aprobadas
+- ✅ Políticas de contraseñas aprobadas (8+ caracteres, letras y números)
+- ✅ Proceso interno para recuperación de contraseñas (validación de identidad)
 
 ### 19.3 Dependencias Externas
-- ✅ Servicio SMTP funcional (Microsoft 365, Gmail, SendGrid)
 - ✅ Conectividad a internet estable
 - ✅ Infraestructura de servidor (proporcionada por plataforma Emergent)
+- ✅ Navegadores web modernos en estaciones de trabajo
 
 ---
 
