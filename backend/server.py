@@ -45,6 +45,7 @@ class Instructor(BaseModel):
     dni: str
     nombre: str
     email: EmailStr
+    email_personal: Optional[str] = None  # Email personal para reseteo de contraseña
     rol: str = "instructor"
     activo: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -54,6 +55,7 @@ class InstructorCreate(BaseModel):
     dni: str
     nombre: str
     email: EmailStr
+    email_personal: Optional[str] = None
     rol: str = "instructor"
 
 class InstructorUpdate(BaseModel):
@@ -61,6 +63,7 @@ class InstructorUpdate(BaseModel):
     dni: Optional[str] = None
     nombre: Optional[str] = None
     email: Optional[EmailStr] = None
+    email_personal: Optional[str] = None
     rol: Optional[str] = None
     activo: Optional[bool] = None
 
@@ -125,6 +128,47 @@ class ConfiguracionUpdate(BaseModel):
     fecha_inicio: Optional[str] = None
     fecha_fin: Optional[str] = None
 
+# Admin Models
+class Admin(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    admin_id: str
+    password: str  # Hashed password
+    nombre: str
+    email: EmailStr
+    rol: str = "admin"
+    permissions: List[str] = Field(default_factory=lambda: ["instructors", "dashboard", "configuration"])  # Permisos: instructors, dashboard, configuration
+    is_super_admin: bool = False  # Solo super admin puede crear otros admins
+    activo: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class AdminCreate(BaseModel):
+    admin_id: str
+    password: str
+    nombre: str
+    email: EmailStr
+    permissions: List[str] = Field(default_factory=lambda: ["instructors", "dashboard", "configuration"])
+
+class AdminUpdate(BaseModel):
+    admin_id: Optional[str] = None
+    nombre: Optional[str] = None
+    email: Optional[EmailStr] = None
+    permissions: Optional[List[str]] = None
+    activo: Optional[bool] = None
+
+# Password Management Models
+class SimpleResetPasswordRequest(BaseModel):
+    instructor_id: str
+    dni: str
+    new_password: str
+    confirm_password: str
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
 # Helper functions
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
@@ -146,15 +190,24 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        instructor_id: str = payload.get("sub")
-        if instructor_id is None:
+        user_id: str = payload.get("sub")
+        user_type: str = payload.get("user_type", "instructor")  # Por defecto instructor para compatibilidad
+        
+        if user_id is None:
             raise HTTPException(status_code=401, detail="Token inválido")
         
-        instructor = await db.instructors.find_one({"instructor_id": instructor_id}, {"_id": 0})
-        if instructor is None:
-            raise HTTPException(status_code=401, detail="Instructor no encontrado")
+        # Buscar usuario según tipo
+        if user_type == "admin":
+            user = await db.admins.find_one({"admin_id": user_id}, {"_id": 0})
+            if user is None:
+                raise HTTPException(status_code=401, detail="Administrador no encontrado")
+        else:
+            # Buscar en instructors (mantener compatibilidad con tokens antiguos)
+            user = await db.instructors.find_one({"instructor_id": user_id}, {"_id": 0})
+            if user is None:
+                raise HTTPException(status_code=401, detail="Usuario no encontrado")
         
-        return instructor
+        return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expirado")
     except jwt.JWTError:
@@ -164,6 +217,38 @@ async def get_current_admin(current_user: dict = Depends(get_current_user)):
     if current_user.get("rol") != "admin":
         raise HTTPException(status_code=403, detail="No tienes permisos de administrador")
     return current_user
+
+async def verify_admin_permission(current_admin: dict, required_permission: str):
+    """Verifica si el administrador tiene el permiso requerido"""
+    if current_admin.get("is_super_admin"):
+        return True
+    
+    permissions = current_admin.get("permissions", [])
+    if required_permission not in permissions:
+        raise HTTPException(
+            status_code=403, 
+            detail=f"No tienes permiso para acceder a {required_permission}"
+        )
+    return True
+
+def validate_password_strength(password: str):
+    """Valida que la contraseña tenga al menos 8 caracteres, letras y números"""
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 8 caracteres"
+        )
+    
+    has_letter = any(c.isalpha() for c in password)
+    has_digit = any(c.isdigit() for c in password)
+    
+    if not (has_letter and has_digit):
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe contener letras y números"
+        )
+    
+    return True
 
 def calculate_hours_from_slots(slots):
     """Calcula el total de horas a partir de los slots de tiempo"""
@@ -197,36 +282,228 @@ async def root():
 # Auth endpoints
 @api_router.post("/auth/login", response_model=LoginResponse)
 async def login(login_data: LoginRequest):
+    # Intentar login como instructor primero
     instructor = await db.instructors.find_one(
         {"instructor_id": login_data.instructor_id},
         {"_id": 0}
     )
     
-    if not instructor:
-        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    if instructor:
+        if not instructor.get("activo", True):
+            raise HTTPException(status_code=401, detail="Cuenta inactiva")
+        
+        if not verify_password(login_data.dni, instructor["dni"]):
+            raise HTTPException(status_code=401, detail="Credenciales inválidas")
+        
+        access_token = create_access_token(data={
+            "sub": instructor["instructor_id"],
+            "user_type": "instructor"
+        })
+        
+        instructor_data = instructor.copy()
+        instructor_data.pop("dni", None)
+        
+        return LoginResponse(token=access_token, instructor=instructor_data)
     
-    if not instructor.get("activo", True):
-        raise HTTPException(status_code=401, detail="Instructor inactivo")
+    # Si no es instructor, intentar como admin
+    admin = await db.admins.find_one(
+        {"admin_id": login_data.instructor_id},
+        {"_id": 0}
+    )
     
-    if not verify_password(login_data.dni, instructor["dni"]):
-        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    if admin:
+        if not admin.get("activo", True):
+            raise HTTPException(status_code=401, detail="Cuenta inactiva")
+        
+        if not verify_password(login_data.dni, admin["password"]):
+            raise HTTPException(status_code=401, detail="Credenciales inválidas")
+        
+        access_token = create_access_token(data={
+            "sub": admin["admin_id"],
+            "user_type": "admin"
+        })
+        
+        admin_data = admin.copy()
+        admin_data.pop("password", None)
+        
+        return LoginResponse(token=access_token, instructor=admin_data)
     
-    access_token = create_access_token(data={"sub": instructor["instructor_id"]})
-    
-    instructor_data = instructor.copy()
-    instructor_data.pop("dni", None)
-    
-    return LoginResponse(token=access_token, instructor=instructor_data)
+    # Si no se encontró en ninguna colección
+    raise HTTPException(status_code=401, detail="Credenciales inválidas")
 
 @api_router.get("/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
     user_data = current_user.copy()
     user_data.pop("dni", None)
+    if user_data.get("rol") == "admin":
+        user_data.pop("password", None)
     return user_data
+
+# Password Management Endpoints
+@api_router.post("/auth/reset-password-simple")
+async def reset_password_simple(request: SimpleResetPasswordRequest):
+    """
+    Reseteo simple de contraseña sin email.
+    Valida ID + DNI actual, luego permite establecer nueva contraseña.
+    """
+    try:
+        # Verificar que las contraseñas nuevas coincidan
+        if request.new_password != request.confirm_password:
+            raise HTTPException(
+                status_code=400,
+                detail="Las contraseñas no coinciden"
+            )
+        
+        # Validar fortaleza de la contraseña
+        validate_password_strength(request.new_password)
+        
+        # Intentar buscar como instructor primero
+        user = await db.instructors.find_one(
+            {"instructor_id": request.instructor_id},
+            {"_id": 0}
+        )
+        user_type = "instructor"
+        
+        # Si no es instructor, buscar como admin
+        if not user:
+            user = await db.admins.find_one(
+                {"admin_id": request.instructor_id},
+                {"_id": 0}
+            )
+            user_type = "admin"
+        
+        if not user:
+            raise HTTPException(
+                status_code=401,
+                detail="ID o DNI incorrectos"
+            )
+        
+        # Verificar DNI/contraseña actual
+        password_field = "dni" if user_type == "instructor" else "password"
+        if not verify_password(request.dni, user[password_field]):
+            raise HTTPException(
+                status_code=401,
+                detail="ID o DNI incorrectos"
+            )
+        
+        # Hash de la nueva contraseña
+        hashed_password = hash_password(request.new_password)
+        
+        # Actualizar contraseña según el tipo de usuario
+        if user_type == "instructor":
+            result = await db.instructors.update_one(
+                {"instructor_id": request.instructor_id},
+                {"$set": {"dni": hashed_password}}
+            )
+        else:
+            result = await db.admins.update_one(
+                {"admin_id": request.instructor_id},
+                {"$set": {"password": hashed_password}}
+            )
+        
+        if result.modified_count == 0:
+            raise HTTPException(status_code=500, detail="Error al actualizar contraseña")
+        
+        return {
+            "message": "Contraseña actualizada exitosamente. Ya puedes iniciar sesión con tu nueva contraseña.",
+            "status": "success"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error en reset_password_simple: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Error al resetear la contraseña"
+        )
+
+@api_router.post("/auth/change-password")
+async def change_password(request: ChangePasswordRequest, current_user: dict = Depends(get_current_user)):
+    """
+    Cambiar contraseña para usuarios autenticados (instructores y admins)
+    """
+    try:
+        # Verificar que las contraseñas nuevas coincidan
+        if request.new_password != request.confirm_password:
+            raise HTTPException(
+                status_code=400,
+                detail="Las contraseñas nuevas no coinciden"
+            )
+        
+        # Validar fortaleza de la nueva contraseña
+        validate_password_strength(request.new_password)
+        
+        user_rol = current_user.get("rol")
+        
+        if user_rol == "instructor":
+            # Verificar contraseña actual del instructor
+            instructor = await db.instructors.find_one(
+                {"instructor_id": current_user["instructor_id"]},
+                {"_id": 0}
+            )
+            
+            if not instructor:
+                raise HTTPException(status_code=404, detail="Instructor no encontrado")
+            
+            if not verify_password(request.current_password, instructor["dni"]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="La contraseña actual es incorrecta"
+                )
+            
+            # Actualizar contraseña
+            hashed_password = hash_password(request.new_password)
+            await db.instructors.update_one(
+                {"instructor_id": current_user["instructor_id"]},
+                {"$set": {"dni": hashed_password}}
+            )
+            
+        elif user_rol == "admin":
+            # Verificar contraseña actual del admin
+            admin = await db.admins.find_one(
+                {"admin_id": current_user["admin_id"]},
+                {"_id": 0}
+            )
+            
+            if not admin:
+                raise HTTPException(status_code=404, detail="Administrador no encontrado")
+            
+            if not verify_password(request.current_password, admin["password"]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="La contraseña actual es incorrecta"
+                )
+            
+            # Actualizar contraseña
+            hashed_password = hash_password(request.new_password)
+            await db.admins.update_one(
+                {"admin_id": current_user["admin_id"]},
+                {"$set": {"password": hashed_password}}
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Tipo de usuario inválido")
+        
+        return {
+            "message": "Contraseña actualizada exitosamente",
+            "status": "success"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error en change_password: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Error al cambiar la contraseña"
+        )
 
 # Instructor endpoints (Admin only)
 @api_router.get("/instructors")
 async def get_instructors(current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     instructors = await db.instructors.find({}, {"_id": 0}).to_list(1000)
     
     for instructor in instructors:
@@ -238,6 +515,9 @@ async def get_instructors(current_user: dict = Depends(get_current_admin)):
 
 @api_router.post("/instructors", response_model=Instructor)
 async def create_instructor(instructor_data: InstructorCreate, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     existing = await db.instructors.find_one({"instructor_id": instructor_data.instructor_id})
     if existing:
         raise HTTPException(status_code=400, detail="El ID de instructor ya existe")
@@ -261,6 +541,9 @@ async def create_instructor(instructor_data: InstructorCreate, current_user: dic
 
 @api_router.put("/instructors/{instructor_id}", response_model=Instructor)
 async def update_instructor(instructor_id: str, update_data: InstructorUpdate, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     instructor = await db.instructors.find_one({"instructor_id": instructor_id})
     if not instructor:
         raise HTTPException(status_code=404, detail="Instructor no encontrado")
@@ -286,6 +569,9 @@ async def update_instructor(instructor_id: str, update_data: InstructorUpdate, c
 
 @api_router.delete("/instructors/{instructor_id}")
 async def delete_instructor(instructor_id: str, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
+    
     result = await db.instructors.delete_one({"instructor_id": instructor_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Instructor no encontrado")
@@ -296,6 +582,8 @@ async def delete_instructor(instructor_id: str, current_user: dict = Depends(get
 
 @api_router.post("/instructors/bulk-upload")
 async def bulk_upload_instructors(file: UploadFile = File(...), current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de instructores
+    await verify_admin_permission(current_user, "instructors")
     if not file.filename.endswith(('.xlsx', '.xls', '.csv')):
         raise HTTPException(status_code=400, detail="Formato de archivo no soportado. Use Excel (.xlsx, .xls) o CSV")
     
@@ -359,6 +647,9 @@ async def bulk_upload_instructors(file: UploadFile = File(...), current_user: di
 # Dashboard endpoints
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de dashboard
+    await verify_admin_permission(current_user, "dashboard")
+    
     # Get all instructors
     instructors = await db.instructors.find({"rol": "instructor"}, {"_id": 0}).to_list(1000)
     
@@ -421,6 +712,9 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_admin)):
 
 @api_router.get("/dashboard/consolidated-excel")
 async def download_consolidated_excel(current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de dashboard
+    await verify_admin_permission(current_user, "dashboard")
+    
     # Get config for period info
     config = await db.configuracion.find_one({}, {"_id": 0})
     periodo = config.get('periodo_academico', 'N/A') if config else 'N/A'
@@ -595,6 +889,9 @@ async def get_configuracion():
 
 @api_router.put("/configuracion/disponibilidad")
 async def update_configuracion(config_data: ConfiguracionUpdate, current_user: dict = Depends(get_current_admin)):
+    # Verificar permiso de configuración
+    await verify_admin_permission(current_user, "configuration")
+    
     config_dict = config_data.model_dump()
     config_dict['updated_at'] = datetime.now(timezone.utc).isoformat()
     
@@ -607,6 +904,126 @@ async def update_configuracion(config_data: ConfiguracionUpdate, current_user: d
     await db.configuracion.insert_one(doc)
     
     return new_config
+
+# Admin Management Endpoints (RBAC - Role Based Access Control)
+@api_router.get("/admins")
+async def get_admins(current_user: dict = Depends(get_current_admin)):
+    """Obtener lista de administradores. Solo super admin puede ver todos."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede ver la lista de administradores"
+        )
+    
+    admins = await db.admins.find({}, {"_id": 0}).to_list(1000)
+    
+    # No enviar las contraseñas
+    for admin in admins:
+        admin.pop("password", None)
+        if isinstance(admin.get('created_at'), str):
+            admin['created_at'] = datetime.fromisoformat(admin['created_at'])
+    
+    return admins
+
+@api_router.post("/admins", response_model=Admin)
+async def create_admin(admin_data: AdminCreate, current_user: dict = Depends(get_current_admin)):
+    """Crear nuevo administrador. Solo super admin puede crear admins."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede crear otros administradores"
+        )
+    
+    # Verificar que no exista el admin_id
+    existing = await db.admins.find_one({"admin_id": admin_data.admin_id})
+    if existing:
+        raise HTTPException(status_code=400, detail="El ID de administrador ya existe")
+    
+    # Validar fortaleza de contraseña
+    validate_password_strength(admin_data.password)
+    
+    # Hash de la contraseña
+    hashed_password = hash_password(admin_data.password)
+    
+    # Crear admin
+    admin_dict = admin_data.model_dump()
+    admin_dict["password"] = hashed_password
+    admin_dict["is_super_admin"] = False  # Los admins creados nunca son super admins
+    
+    admin_obj = Admin(**admin_dict)
+    
+    doc = admin_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.admins.insert_one(doc)
+    
+    # Respuesta sin contraseña
+    response_data = admin_obj.model_dump()
+    response_data.pop("password", None)
+    
+    return Admin(**response_data, password="****")
+
+@api_router.put("/admins/{admin_id}", response_model=Admin)
+async def update_admin(admin_id: str, update_data: AdminUpdate, current_user: dict = Depends(get_current_admin)):
+    """Actualizar administrador. Solo super admin puede actualizar otros admins."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede actualizar otros administradores"
+        )
+    
+    admin = await db.admins.find_one({"admin_id": admin_id})
+    if not admin:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    
+    # No permitir modificar super admin
+    if admin.get("is_super_admin"):
+        raise HTTPException(
+            status_code=400,
+            detail="No se puede modificar al super administrador"
+        )
+    
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    
+    if update_dict:
+        await db.admins.update_one(
+            {"admin_id": admin_id},
+            {"$set": update_dict}
+        )
+    
+    updated_admin = await db.admins.find_one({"admin_id": admin_id}, {"_id": 0})
+    updated_admin.pop("password", None)
+    
+    if isinstance(updated_admin.get('created_at'), str):
+        updated_admin['created_at'] = datetime.fromisoformat(updated_admin['created_at'])
+    
+    return Admin(**updated_admin, password="****")
+
+@api_router.delete("/admins/{admin_id}")
+async def delete_admin(admin_id: str, current_user: dict = Depends(get_current_admin)):
+    """Eliminar administrador. Solo super admin puede eliminar admins."""
+    if not current_user.get("is_super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el super administrador puede eliminar administradores"
+        )
+    
+    admin = await db.admins.find_one({"admin_id": admin_id})
+    if not admin:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    
+    # No permitir eliminar super admin
+    if admin.get("is_super_admin"):
+        raise HTTPException(
+            status_code=400,
+            detail="No se puede eliminar al super administrador"
+        )
+    
+    result = await db.admins.delete_one({"admin_id": admin_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    
+    return {"message": "Administrador eliminado exitosamente"}
 
 # Availability endpoints
 @api_router.get("/availability/{instructor_id}")

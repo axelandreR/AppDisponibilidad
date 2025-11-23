@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +12,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 export default function Login({ onLogin }) {
+  const navigate = useNavigate();
   const [instructorId, setInstructorId] = useState('');
   const [dni, setDni] = useState('');
   const [loading, setLoading] = useState(false);
@@ -101,6 +103,16 @@ export default function Login({ onLogin }) {
               >
                 {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
               </Button>
+
+              <div className="text-center mt-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('/forgot-password')}
+                  className="text-blue-600 hover:text-blue-700 text-sm font-medium transition-colors"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
             </form>
           </CardContent>
         </Card>

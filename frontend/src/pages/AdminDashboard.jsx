@@ -4,12 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { LogOut, Plus, Users, Settings, Upload, BarChart3 } from 'lucide-react';
+import { LogOut, Plus, Users, Settings, Upload, BarChart3, Key, Shield } from 'lucide-react';
 import InstructorTable from '@/components/InstructorTable';
 import InstructorModal from '@/components/InstructorModal';
 import ConfigurationPanel from '@/components/ConfigurationPanel';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import DashboardPanel from '@/components/DashboardPanel';
+import AdminManagementPanel from '@/components/AdminManagementPanel';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -20,6 +22,7 @@ export default function AdminDashboard({ user, onLogout }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [editingInstructor, setEditingInstructor] = useState(null);
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
 
   useEffect(() => {
     loadInstructors();
@@ -48,6 +51,25 @@ export default function AdminDashboard({ user, onLogout }) {
 
   const handleBulkUpload = () => {
     setBulkModalOpen(true);
+  };
+
+  const handleBulkSave = () => {
+    setBulkModalOpen(false);
+    loadInstructors();
+  };
+
+  // Funciones para verificar permisos
+  const hasPermission = (permission) => {
+    if (user.is_super_admin) return true;
+    return user.permissions?.includes(permission);
+  };
+
+  const getDefaultTab = () => {
+    if (user.is_super_admin) return 'dashboard';
+    if (hasPermission('dashboard')) return 'dashboard';
+    if (hasPermission('instructors')) return 'instructors';
+    if (hasPermission('configuration')) return 'configuration';
+    return 'dashboard';
   };
 
   const handleEdit = (instructor) => {
@@ -113,41 +135,66 @@ export default function AdminDashboard({ user, onLogout }) {
                 <p className="text-sm text-slate-600" data-testid="admin-name">{user.nombre}</p>
               </div>
             </div>
-            <Button 
-              onClick={onLogout} 
-              data-testid="admin-logout-button"
-              variant="outline" 
-              className="gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Cerrar Sesión
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => setChangePasswordModalOpen(true)}
+                variant="outline"
+                className="gap-2 border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800"
+              >
+                <Key className="w-4 h-4" />
+                Cambiar Contraseña
+              </Button>
+              <Button 
+                onClick={onLogout} 
+                data-testid="admin-logout-button"
+                variant="outline" 
+                className="gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Cerrar Sesión
+              </Button>
+            </div>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList className="grid w-full max-w-2xl grid-cols-3">
-            <TabsTrigger value="dashboard" data-testid="dashboard-tab">
-              <BarChart3 className="w-4 h-4 mr-2" />
-              Dashboard
-            </TabsTrigger>
-            <TabsTrigger value="instructors" data-testid="instructors-tab">
-              <Users className="w-4 h-4 mr-2" />
-              Instructores
-            </TabsTrigger>
-            <TabsTrigger value="configuration" data-testid="configuration-tab">
-              <Settings className="w-4 h-4 mr-2" />
-              Configuración
-            </TabsTrigger>
+        <Tabs defaultValue={getDefaultTab()} className="space-y-6">
+          <TabsList className={`grid w-full max-w-3xl ${user.is_super_admin ? 'grid-cols-4' : `grid-cols-${[hasPermission('dashboard'), hasPermission('instructors'), hasPermission('configuration')].filter(Boolean).length}`}`}>
+            {hasPermission('dashboard') && (
+              <TabsTrigger value="dashboard" data-testid="dashboard-tab">
+                <BarChart3 className="w-4 h-4 mr-2" />
+                Dashboard
+              </TabsTrigger>
+            )}
+            {hasPermission('instructors') && (
+              <TabsTrigger value="instructors" data-testid="instructors-tab">
+                <Users className="w-4 h-4 mr-2" />
+                Instructores
+              </TabsTrigger>
+            )}
+            {hasPermission('configuration') && (
+              <TabsTrigger value="configuration" data-testid="configuration-tab">
+                <Settings className="w-4 h-4 mr-2" />
+                Configuración
+              </TabsTrigger>
+            )}
+            {user.is_super_admin && (
+              <TabsTrigger value="administrators" data-testid="administrators-tab">
+                <Shield className="w-4 h-4 mr-2" />
+                Administradores
+              </TabsTrigger>
+            )}
           </TabsList>
 
-          <TabsContent value="dashboard">
-            <DashboardPanel />
-          </TabsContent>
+          {hasPermission('dashboard') && (
+            <TabsContent value="dashboard">
+              <DashboardPanel />
+            </TabsContent>
+          )}
 
-          <TabsContent value="instructors">
+          {hasPermission('instructors') && (
+            <TabsContent value="instructors">
             <Card className="shadow-xl border-0 backdrop-blur-sm bg-white/90" data-testid="instructors-card">
               <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
                 <div className="flex items-center justify-between">
@@ -191,10 +238,19 @@ export default function AdminDashboard({ user, onLogout }) {
               </CardContent>
             </Card>
           </TabsContent>
+          )}
 
-          <TabsContent value="configuration">
-            <ConfigurationPanel />
-          </TabsContent>
+          {hasPermission('configuration') && (
+            <TabsContent value="configuration">
+              <ConfigurationPanel />
+            </TabsContent>
+          )}
+
+          {user.is_super_admin && (
+            <TabsContent value="administrators">
+              <AdminManagementPanel currentUser={user} />
+            </TabsContent>
+          )}
         </Tabs>
       </main>
 
@@ -209,6 +265,14 @@ export default function AdminDashboard({ user, onLogout }) {
         open={bulkModalOpen}
         onClose={() => setBulkModalOpen(false)}
         onSuccess={loadInstructors}
+      />
+
+      <ChangePasswordModal
+        isOpen={changePasswordModalOpen}
+        onClose={() => setChangePasswordModalOpen(false)}
+        onSuccess={() => {
+          toast.success('Contraseña actualizada exitosamente');
+        }}
       />
     </div>
   );

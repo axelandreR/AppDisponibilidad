@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "@/pages/Login";
+import ForgotPassword from "@/pages/ForgotPassword";
 import InstructorDashboard from "@/pages/InstructorDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
 import { Toaster } from "@/components/ui/sonner";
@@ -51,6 +52,11 @@ function App() {
                 <Navigate to={user.rol === 'admin' ? '/admin' : '/dashboard'} replace /> : 
                 <Login onLogin={handleLogin} />
             } 
+          />
+          
+          <Route 
+            path="/forgot-password" 
+            element={<ForgotPassword />} 
           />
           
           <Route 

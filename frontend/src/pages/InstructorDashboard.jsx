@@ -3,10 +3,11 @@ import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History } from 'lucide-react';
+import { LogOut, Save, Calendar as CalendarIcon, Clock, Upload, History, Key } from 'lucide-react';
 import WeeklySchedule from '@/components/WeeklySchedule';
 import AvailabilityHistory from '@/components/AvailabilityHistory';
 import ObservationsModal from '@/components/ObservationsModal';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -20,6 +21,7 @@ export default function InstructorDashboard({ user, onLogout }) {
   const [showSchedule, setShowSchedule] = useState(false);
   const [config, setConfig] = useState(null);
   const [observationsModalOpen, setObservationsModalOpen] = useState(false);
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
 
   useEffect(() => {
     loadAvailability();
@@ -286,8 +288,17 @@ export default function InstructorDashboard({ user, onLogout }) {
                 <p className="text-sm text-slate-600" data-testid="user-name">{user.nombre}</p>
               </div>
             </div>
-            <Button 
-              onClick={onLogout} 
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => setChangePasswordModalOpen(true)}
+                variant="outline"
+                className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+              >
+                <Key className="w-4 h-4" />
+                Cambiar Contraseña
+              </Button>
+              <Button 
+                onClick={onLogout} 
               data-testid="logout-button"
               variant="outline" 
               className="gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
@@ -295,6 +306,7 @@ export default function InstructorDashboard({ user, onLogout }) {
               <LogOut className="w-4 h-4" />
               Cerrar Sesión
             </Button>
+          </div>
           </div>
         </div>
       </header>
@@ -370,6 +382,14 @@ export default function InstructorDashboard({ user, onLogout }) {
         open={observationsModalOpen}
         onClose={() => setObservationsModalOpen(false)}
         onSave={handleSave}
+      />
+
+      <ChangePasswordModal
+        isOpen={changePasswordModalOpen}
+        onClose={() => setChangePasswordModalOpen(false)}
+        onSuccess={() => {
+          toast.success('Contraseña actualizada exitosamente');
+        }}
       />
     </div>
   );

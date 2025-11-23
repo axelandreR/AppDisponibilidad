@@ -1,0 +1,90 @@
+<analysis>
+The trajectory documents the iterative development of a full-stack Instructor Availability web application. The process began with a user request for a simple scheduling tool. I, the AI engineer, clarified requirements regarding authentication (ID/DNI) and data storage (MongoDB) before proceeding.
+
+The initial version (V1) established a FastAPI backend and a React frontend, implementing basic user login and a calendar for instructors to select availability slots. Subsequent iterations, driven by user feedback, added significant features. V2 introduced admin controls for enabling/disabling submissions, a history of submissions, and time-based validation rules. V3 added pre-filling data on updates and a bulk-upload feature for instructors via Excel. V4 focused on UI polish, adding a final version checkmark, an Excel download for individual schedules, and an observations modal. V5 introduced a comprehensive admin dashboard with summary statistics, instructor tracking, and mandatory academic period configuration. V6 enhanced the admin dashboards with search, filtering, and sorting capabilities.
+
+The development process involved writing and editing files, installing dependencies (, ), and restarting services. Manual testing via  and extensive UI verification through screenshots were used to validate each feature set. The final request, which is the current task, is to implement password management and role-based access control for administrators.
+</analysis>
+
+<product_requirements>
+The goal is to build a web application for academic instructors to submit their weekly availability. The application has two primary user roles: Admin and Instructor.
+
+**Instructor Features:**
+-   Log in using an assigned ID and DNI/password.
+-   View the current academic period set by the admin.
+-   Submit/update their weekly availability on a calendar with 30-minute slots (from 7:30 AM to 10:30 PM).
+-   Submissions are only allowed if they consist of consecutive blocks totaling at least 2 hours.
+-   View a history of their submissions, with the latest one marked with a green check.
+-   Add optional observations when saving availability.
+-   Download their final availability schedule as an Excel file.
+
+**Administrator Features:**
+-   Log in with admin credentials.
+-   A dashboard summarizing how many instructors have/haven't submitted, a list of all instructors with their submission status, update counts, and total available hours/days.
+-   Search, filter, and sort the instructor list.
+-   Configure a mandatory academic period (name, start/end dates).
+-   Enable/disable the availability submission window for instructors.
+-   Create instructors individually or in bulk by uploading an Excel file.
+-   Download a consolidated Excel report of all instructors' final availability.
+</product_requirements>
+
+<key_technical_concepts>
+- **Backend:** FastAPI, Python, Pydantic for data modeling.
+- **Frontend:** React, JavaScript (ES6+), , Tailwind CSS.
+- **Database:** MongoDB for data persistence.
+- **Authentication:** JWT (JSON Web Tokens) for session management.
+- **Dependencies:**  &  for password hashing,  for JWT,  &  for Excel file processing.
+- **UI Components:** Shadcn/UI for pre-built components like modals, alerts, and tables.
+</key_technical_concepts>
+
+<code_architecture>
+The application follows a standard full-stack architecture with a decoupled frontend and backend.
+
+**Directory Structure:**
+
+
+**Key Files:**
+
+-   ****
+    -   **Importance:** This is the core of the backend. It defines all API endpoints using FastAPI, handles business logic, authentication (login, token creation), and database interactions with MongoDB.
+    -   **Changes:** Heavily modified throughout the project. Endpoints were added for instructor/admin CRUD, availability submission, fetching history, admin configuration, dashboard analytics, and Excel file generation for both consolidated and individual reports. Pydantic models define the data structures.
+
+-   ****
+    -   **Importance:** The main view for logged-in instructors. It manages state for fetching availability history, displaying the calendar (), handling the submission process, and rendering the history table ().
+    -   **Changes:** Iteratively updated to include the SUBIR/ACTUALIZAR button logic, the history view, pre-filling data on update, displaying the academic period, and triggering the observations and cancel confirmation modals.
+
+-   ****
+    -   **Importance:** The main view for administrators. It uses a tabbed interface to switch between managing instructors, viewing the analytics dashboard, and setting application configuration.
+    -   **Changes:** Initially simple, it was expanded to render three main child components:  (for instructor management),  (for analytics), and  (for settings).
+
+-   ****
+    -   **Importance:** A critical admin component that displays summary statistics, the main instructor status list with search/filter/sort controls, and the consolidated Excel download button.
+    -   **Changes:** Created to house the admin analytics. It fetches complex dashboard data from a dedicated backend endpoint and implements all frontend logic for searching, filtering, and sorting the instructor data.
+
+-   ****
+    -   **Importance:** Allows admins to control the application's core settings.
+    -   **Changes:** Created to manage system-wide settings. It was updated to include mandatory fields for Periodo Académico which conditionally render the Habilitar carga de disponibilidad section.
+</code_architecture>
+
+<pending_tasks>
+- There are no pending tasks from previous requests. The work on the last user request was started but not completed.
+</pending_tasks>
+
+<current_work>
+Immediately before this summary request, the user provided a new set of major requirements. The work to implement these features has just begun.
+
+**User's Request:**
+1.  **Password Management:**
+    -   Implement a Forgot Password feature on the login page.
+    -   Add a Change Password option inside the application for both instructors and administrators.
+2.  **Role-Based Access Control (RBAC) for Admins:**
+    -   Enable a primary administrator to create other administrator accounts.
+    -   When creating a new admin, provide options to grant or restrict access to specific tabs/pages (e.g., Instructors, Dashboard, Configuration).
+
+**AI Engineer's Last Action:**
+The AI engineer acknowledged the request and began the implementation process. The very first step taken was to plan the necessary backend changes. Specifically, the AI engineer used the  tool to begin modifying  to add the required endpoints and logic for permissions, password changes, and password recovery. The trajectory was interrupted after this initial step.
+</current_work>
+
+<optional_next_step>
+Continue implementing the backend changes for password management and admin permissions in  as initially planned.
+</optional_next_step>
